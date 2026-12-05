@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, getTableColumns, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { type SessionClaims } from "@/lib/auth";
 import { withRls } from "@/lib/db";
 import { agentTokens, books, contactEvents, contacts, emailSends } from "@/lib/db/schema";
@@ -51,6 +51,7 @@ export interface ContactListRow extends StoredNames {
   /** True if a token-sourced contact_events row is newer than the latest send. */
   updatedAfterSend: boolean;
   changedAfterSend: boolean;
+  archivedAt: Date | null;
   updatedAt: Date;
 }
 
@@ -77,7 +78,7 @@ function toSendStatus(value: string | null): SendStatus {
 const HAN_PATTERN = String.raw`[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff]`;
 
 /**
- * Contacts in the caller's book with their latest send status and an
+ * Active contacts in the caller's book with their latest send status and an
  * "updated since last send" flag, ordered by name. `search` filters by
  * full_name OR partner_name (case-insensitive substring), or by the pinyin of
  * a name in Chinese characters, with or without tone marks.
@@ -85,6 +86,41 @@ const HAN_PATTERN = String.raw`[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff]
 export async function listContacts(
   claims: SessionClaims,
   search?: string,
+): Promise<ContactListRow[]> {
+  return selectContacts(claims, { search, archived: false });
+}
+
+export async function listArchivedContacts(
+  claims: SessionClaims,
+  { search }: { search?: string } = {},
+): Promise<ContactListRow[]> {
+  return selectContacts(claims, { search, archived: true });
+}
+
+export async function countContactsByState(
+  claims: SessionClaims,
+): Promise<{ active: number; archived: number }> {
+  return withRls(claims, async (tx) => {
+    const [book] = await tx
+      .select({ id: books.id })
+      .from(books)
+      .where(bookAccessibleBy(claims.sub))
+      .limit(1);
+    if (!book) return { active: 0, archived: 0 };
+    const [row] = await tx
+      .select({
+        active: count(sql`case when ${contacts.archivedAt} is null then 1 end`),
+        archived: count(contacts.archivedAt),
+      })
+      .from(contacts)
+      .where(eq(contacts.bookId, book.id));
+    return { active: Number(row?.active ?? 0), archived: Number(row?.archived ?? 0) };
+  });
+}
+
+async function selectContacts(
+  claims: SessionClaims,
+  { search, archived }: { search?: string; archived: boolean },
 ): Promise<ContactListRow[]> {
   return withRls(claims, async (tx) => {
     // Scope explicitly to the caller's book (RLS enforces this too, but the
@@ -169,6 +205,7 @@ export async function listContacts(
             and ${contactEvents.createdAt} > greatest(${primarySend.sentAt}, ${partnerSend.sentAt})
             and (${contactEvents.diff} -> 'after' is null
               or ${contactEvents.diff} -> 'before' is distinct from ${contactEvents.diff} -> 'after'))`,
+        archivedAt: contacts.archivedAt,
         updatedAt: contacts.updatedAt,
       })
       .from(contacts)
@@ -183,6 +220,7 @@ export async function listContacts(
       .where(
         and(
           eq(contacts.bookId, book.id),
+          archived ? isNotNull(contacts.archivedAt) : isNull(contacts.archivedAt),
           pinyinTerm
             ? or(
                 literal,

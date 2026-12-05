@@ -459,3 +459,14 @@ export async function countContactsByFirstName(bookId: string, firstName: string
     select count(*)::int as n from public.contacts where book_id = ${bookId} and first_name = ${firstName}`;
   return row.n as number;
 }
+
+export async function setContactArchived(contactId: string, archived: boolean): Promise<void> {
+  await db`
+    update public.contacts set archived_at = ${archived ? db`now()` : null}
+    where id = ${contactId}`;
+}
+
+export async function isContactArchived(contactId: string): Promise<boolean> {
+  const rows = await db`select archived_at from public.contacts where id = ${contactId}`;
+  return rows[0].archived_at !== null;
+}

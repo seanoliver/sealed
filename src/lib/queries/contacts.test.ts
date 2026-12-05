@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { dbAdmin } from "@/lib/db/admin";
-import { listContacts } from "./contacts";
+import { countContactsByState, listContacts } from "./contacts";
 
 const U = "00000000-0000-4000-8000-0000000c9001";
 const B = "10000000-0000-4000-8000-0000000c9001";
@@ -169,5 +169,39 @@ describe("listContacts pinyin search", () => {
   it("keeps plain substring search", async () => {
     expect(await names("张")).toEqual(["张伟"]);
     expect(await names("reyes")).toEqual(["Tom Reyes"]);
+  });
+});
+
+describe("countContactsByState", () => {
+  const CU = "00000000-0000-4000-8000-0000000c9101";
+  const CB = "10000000-0000-4000-8000-0000000c9101";
+
+  beforeAll(async () => {
+    await dbAdmin.execute(sql`delete from public.books where id = ${CB}`);
+    await dbAdmin.execute(sql`
+      insert into auth.users (id, email) values (${CU}, 'cc-owner@test.dev')
+      on conflict (id) do nothing`);
+    await dbAdmin.execute(sql`insert into public.books (id, owner_id, slug) values (${CB}, ${CU}, 'cc-test-book')`);
+    await dbAdmin.execute(sql`
+      insert into public.contacts (book_id, full_name, archived_at) values
+        (${CB}, 'Active One', null),
+        (${CB}, 'Active Two', null),
+        (${CB}, 'Archived One', now())`);
+  });
+
+  afterAll(async () => {
+    await dbAdmin.execute(sql`delete from public.books where id = ${CB}`);
+    await dbAdmin.execute(sql`delete from auth.users where id = ${CU}`);
+  });
+
+  it("counts active and archived contacts separately", async () => {
+    expect(await countContactsByState({ sub: CU })).toEqual({ active: 2, archived: 1 });
+  });
+
+  it("is zero for a user with no book", async () => {
+    expect(await countContactsByState({ sub: "00000000-0000-4000-8000-0000000c9199" })).toEqual({
+      active: 0,
+      archived: 0,
+    });
   });
 });

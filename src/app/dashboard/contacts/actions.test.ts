@@ -1,11 +1,20 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { dbAdmin } from "@/lib/db/admin";
 import { contactEvents, contacts } from "@/lib/db/schema";
 import { SAME_PARTNER_EMAIL } from "@/lib/validation/contact";
 import { mintAgentToken } from "@/lib/agent/tokens";
-import { createContact, patchContact, updateContact } from "./actions";
+import { listArchivedContacts, listContacts } from "@/lib/queries/contacts";
+import { listDetectedDuplicates } from "@/lib/queries/duplicates";
+import {
+  archiveContacts,
+  createContact,
+  patchContact,
+  unarchiveContacts,
+  updateContact,
+} from "./actions";
 import { CHANGED_SINCE_ADDED, DUPLICATE_EMAIL, GENERIC_ERROR, patchContactAs } from "./write";
 
 vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
@@ -455,5 +464,114 @@ describe("retrying a save whose response was lost", () => {
       error: "This contact changed since you opened it. Reload to see the latest.",
     });
     expect((await stored()).city).toBe("Oslo");
+  });
+});
+
+const AR_U = "00000000-0000-4000-8000-0000000a7c01";
+const AR_MEMBER = "00000000-0000-4000-8000-0000000a7c02";
+const AR_OTHER = "00000000-0000-4000-8000-0000000a7c03";
+const AR_B = "10000000-0000-4000-8000-0000000a7c01";
+const AR_B_OTHER = "10000000-0000-4000-8000-0000000a7c02";
+const AR_THEO = "20000000-0000-4000-8000-0000000a7c01";
+const AR_NINA = "20000000-0000-4000-8000-0000000a7c02";
+const AR_ANA = "20000000-0000-4000-8000-0000000a7c03";
+const AR_FOREIGN = "20000000-0000-4000-8000-0000000a7c04";
+
+const archivedAt = async (ids: string[]) =>
+  Object.fromEntries(
+    (
+      await dbAdmin
+        .select({ id: contacts.id, archivedAt: contacts.archivedAt })
+        .from(contacts)
+        .where(inArray(contacts.id, ids))
+    ).map((row) => [row.id, row.archivedAt]),
+  );
+
+describe("archiving contacts", () => {
+  beforeEach(async () => {
+    vi.mocked(requireUser).mockResolvedValue({ sub: AR_U });
+    vi.mocked(revalidatePath).mockClear();
+    await dbAdmin.execute(sql`delete from public.books where id in (${AR_B}, ${AR_B_OTHER})`);
+    await dbAdmin.execute(sql`
+      insert into auth.users (id, email) values
+        (${AR_U}, 'ar-owner@test.dev'), (${AR_MEMBER}, 'ar-member@test.dev'), (${AR_OTHER}, 'ar-other@test.dev')
+      on conflict (id) do nothing`);
+    await dbAdmin.execute(sql`
+      insert into public.books (id, owner_id, slug) values
+        (${AR_B}, ${AR_U}, 'ar-test-book'), (${AR_B_OTHER}, ${AR_OTHER}, 'ar-other-book')`);
+    await dbAdmin.execute(sql`
+      insert into public.book_members (book_id, email, user_id, linked_at)
+      values (${AR_B}, 'ar-member@test.dev', ${AR_MEMBER}, now())`);
+    await dbAdmin.execute(sql`
+      insert into public.contacts (id, book_id, full_name, partner_name, email) values
+        (${AR_THEO}, ${AR_B}, 'Theo', 'Nina', 'theo@ar.test'),
+        (${AR_NINA}, ${AR_B}, 'Nina', 'Theo', 'nina@ar.test'),
+        (${AR_ANA}, ${AR_B}, 'Ana Ruiz', null, 'ana@ar.test'),
+        (${AR_FOREIGN}, ${AR_B_OTHER}, 'Not Yours', null, 'foreign@ar.test')`);
+  });
+
+  afterAll(async () => {
+    await dbAdmin.execute(sql`delete from public.books where id in (${AR_B}, ${AR_B_OTHER})`);
+  });
+
+  it("moves contacts from the active list to the archived list in one call", async () => {
+    await expect(archiveContacts([AR_THEO, AR_ANA])).resolves.toEqual({ changed: 2 });
+    expect((await listContacts({ sub: AR_U })).map((row) => row.id)).toEqual([AR_NINA]);
+    const archived = await listArchivedContacts({ sub: AR_U });
+    expect(archived.map((row) => row.id)).toEqual([AR_ANA, AR_THEO]);
+    expect(archived.every((row) => row.archivedAt instanceof Date)).toBe(true);
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("searches the archived list like the active one", async () => {
+    await archiveContacts([AR_THEO, AR_ANA]);
+    expect(
+      (await listArchivedContacts({ sub: AR_U }, { search: "ana" })).map((row) => row.id),
+    ).toEqual([AR_ANA]);
+  });
+
+  it("leaves an archived contact out of duplicate detection", async () => {
+    expect(await listDetectedDuplicates({ sub: AR_U })).toHaveLength(1);
+    await archiveContacts([AR_NINA]);
+    // listDetectedDuplicates is cached per request; a fresh claims object is a fresh key.
+    expect(await listDetectedDuplicates({ sub: AR_U })).toEqual([]);
+  });
+
+  it("brings contacts back with unarchive", async () => {
+    await archiveContacts([AR_THEO, AR_ANA]);
+    await expect(unarchiveContacts([AR_THEO])).resolves.toEqual({ changed: 1 });
+    expect((await listContacts({ sub: AR_U })).map((row) => row.id).sort()).toEqual(
+      [AR_NINA, AR_THEO].sort(),
+    );
+    expect(await archivedAt([AR_THEO])).toEqual({ [AR_THEO]: null });
+  });
+
+  it("keeps the first archived time when a contact is archived again", async () => {
+    await archiveContacts([AR_ANA]);
+    const first = (await archivedAt([AR_ANA]))[AR_ANA];
+    await expect(archiveContacts([AR_ANA, AR_ANA])).resolves.toEqual({ changed: 0 });
+    expect((await archivedAt([AR_ANA]))[AR_ANA]).toEqual(first);
+  });
+
+  it("never touches another book's contact", async () => {
+    await expect(archiveContacts([AR_FOREIGN])).resolves.toEqual({ error: "Contact not found." });
+    await expect(archiveContacts([AR_ANA, AR_FOREIGN])).resolves.toEqual({ changed: 1 });
+    expect(await archivedAt([AR_FOREIGN])).toEqual({ [AR_FOREIGN]: null });
+    expect(revalidatePath).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses an empty list or a non-uuid id", async () => {
+    await expect(archiveContacts([])).resolves.toEqual({ error: "Contact not found." });
+    await expect(unarchiveContacts(["not-a-uuid"])).resolves.toEqual({
+      error: "Contact not found.",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("lets a book member archive and unarchive", async () => {
+    vi.mocked(requireUser).mockResolvedValue({ sub: AR_MEMBER });
+    await expect(archiveContacts([AR_ANA])).resolves.toEqual({ changed: 1 });
+    expect((await listArchivedContacts({ sub: AR_MEMBER })).map((row) => row.id)).toEqual([AR_ANA]);
+    await expect(unarchiveContacts([AR_ANA])).resolves.toEqual({ changed: 1 });
   });
 });

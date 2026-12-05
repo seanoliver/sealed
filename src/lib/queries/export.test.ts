@@ -19,6 +19,9 @@ describe("listCsvRows", () => {
         ('20000000-0000-4000-8000-0000000ef003', ${B}, 'Amy Fox', 'amy3@ex.test'),
         ('20000000-0000-4000-8000-0000000ef005', ${B}, 'Bob Lee', 'bob@ex.test'),
         ('20000000-0000-4000-8000-0000000ef001', ${B}, 'Amy Fox', 'amy1@ex.test')`);
+    await dbAdmin.execute(sql`
+      insert into public.contacts (id, book_id, full_name, email, archived_at) values
+        ('20000000-0000-4000-8000-0000000ef006', ${B}, 'Cal Archived', 'cal@ex.test', now())`);
   });
 
   afterAll(async () => {
@@ -34,6 +37,11 @@ describe("listCsvRows", () => {
       "bob@ex.test",
       "zed@ex.test",
     ]);
+  });
+
+  it("leaves archived contacts out", async () => {
+    const rows = await listCsvRows({ sub: U });
+    expect(rows.map((row) => row.full_name)).not.toContain("Cal Archived");
   });
 });
 

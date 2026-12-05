@@ -1,5 +1,5 @@
 import "server-only";
-import { asc } from "drizzle-orm";
+import { asc, isNull } from "drizzle-orm";
 import { countryName, DEFAULT_SENDER_COUNTRY, envelopeLines, rowAddress } from "@/lib/address";
 import { type SessionClaims } from "@/lib/auth";
 import { type ContactCsvRow } from "@/lib/csv/export";
@@ -18,6 +18,7 @@ export async function listCsvRows(claims: SessionClaims): Promise<ContactCsvRow[
     const found = await tx
       .select()
       .from(contacts)
+      .where(isNull(contacts.archivedAt))
       .orderBy(asc(contacts.fullName), asc(contacts.id));
     return { rows: found, senderCountry: book?.senderCountry ?? DEFAULT_SENDER_COUNTRY };
   });

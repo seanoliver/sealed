@@ -41,9 +41,15 @@ const MAX_EMAILS = 1000;
 
 export type RequestAddressesInput = z.input<typeof requestSchema>;
 
-/** `sent` and `failed` count emails; `skippedNoEmail` and `failedContactIds` count contacts. */
+/** `sent` and `failed` count emails; the `skipped*` fields and `failedContactIds` count contacts. */
 export type RequestAddressesResult =
-  | { sent: number; skippedNoEmail: number; failed: number; failedContactIds: string[] }
+  | {
+      sent: number;
+      skippedNoEmail: number;
+      skippedArchived: number;
+      failed: number;
+      failedContactIds: string[];
+    }
   | { error: string };
 
 /**
@@ -89,6 +95,7 @@ export async function requestAddresses(
         showPartner: boolean;
         senderCountry: string;
         rows: (typeof contacts.$inferSelect)[];
+        skippedArchived: number;
       }
     | undefined;
   try {
@@ -105,7 +112,7 @@ export async function requestAddresses(
         .limit(1);
       if (!book) return undefined;
 
-      const rows = await tx
+      const found = await tx
         .select()
         .from(contacts)
         .where(
@@ -114,6 +121,8 @@ export async function requestAddresses(
             inArray(contacts.id, contactIds),
           ),
         );
+      // A stale client can still post archived ids; this filter keeps them from a send.
+      const rows = found.filter((row) => row.archivedAt === null);
 
       return {
         bookId: book.id,
@@ -121,6 +130,7 @@ export async function requestAddresses(
         showPartner: book.enabledFields.partner_name,
         senderCountry: book.senderCountry,
         rows,
+        skippedArchived: found.length - rows.length,
       };
     });
   } catch (err) {
@@ -145,7 +155,13 @@ export async function requestAddresses(
     (row) => recipientsOf(row).length === 0,
   ).length;
   if (targets.length === 0) {
-    return { sent: 0, skippedNoEmail, failed: 0, failedContactIds: [] };
+    return {
+      sent: 0,
+      skippedNoEmail,
+      skippedArchived: scope.skippedArchived,
+      failed: 0,
+      failedContactIds: [],
+    };
   }
   if (targets.length > MAX_EMAILS) {
     return { error: `That's more than ${MAX_EMAILS} emails. Select fewer contacts.` };
@@ -279,6 +295,7 @@ export async function requestAddresses(
   return {
     sent: delivered.length,
     skippedNoEmail,
+    skippedArchived: scope.skippedArchived,
     failed: failed.length,
     failedContactIds,
   };

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { bookAccessibleBy } from "@/lib/queries/books";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { withRls } from "@/lib/db";
@@ -62,6 +62,8 @@ export type ContactFormState = {
 export type DeleteContactState = { error?: string };
 
 export type PatchContactResult = { error?: string };
+
+export type ArchiveContactsResult = { error?: string; changed?: number };
 
 const uuidSchema = z.uuid();
 
@@ -366,4 +368,56 @@ export async function deleteContact(
 
   revalidatePath("/dashboard");
   redirect("/dashboard");
+}
+
+const archiveIdsSchema = z.array(z.uuid()).min(1).max(1000);
+
+async function setArchived(
+  ids: string[],
+  { archived }: { archived: boolean },
+): Promise<ArchiveContactsResult> {
+  const claims = await requireUser();
+  const parsed = archiveIdsSchema.safeParse(ids);
+  if (!parsed.success) return { error: "Contact not found." };
+  const wanted = [...new Set(parsed.data)];
+
+  let result: ArchiveContactsResult;
+  try {
+    result = await withRls(claims, async (tx) => {
+      const [book] = await tx
+        .select({ id: books.id })
+        .from(books)
+        .where(bookAccessibleBy(claims.sub))
+        .limit(1);
+      if (!book) return { error: "Contact not found." };
+      const inBook = and(eq(contacts.bookId, book.id), inArray(contacts.id, wanted));
+      // The state filter keeps the first archived_at when an id is archived again.
+      const changed = await tx
+        .update(contacts)
+        .set({ archivedAt: archived ? new Date() : null })
+        .where(
+          and(inBook, archived ? isNull(contacts.archivedAt) : isNotNull(contacts.archivedAt)),
+        )
+        .returning({ id: contacts.id });
+      if (changed.length > 0) return { changed: changed.length };
+      // Zero changed is fine if the ids are in this book (already in that state), an error if not.
+      const [found] = await tx.select({ n: count() }).from(contacts).where(inBook);
+      return Number(found?.n ?? 0) > 0 ? { changed: 0 } : { error: "Contact not found." };
+    });
+  } catch (err) {
+    logDbError(`[ar] [${archived ? "archiveContacts" : "unarchiveContacts"}] update failed`, err);
+    return { error: "Something went wrong. Please try again." };
+  }
+  if (result.error) return result;
+
+  revalidatePath("/dashboard");
+  return result;
+}
+
+export async function archiveContacts(ids: string[]): Promise<ArchiveContactsResult> {
+  return setArchived(ids, { archived: true });
+}
+
+export async function unarchiveContacts(ids: string[]): Promise<ArchiveContactsResult> {
+  return setArchived(ids, { archived: false });
 }

@@ -116,6 +116,7 @@ describe("requestAddresses", () => {
     ).resolves.toEqual({
       sent: 2,
       skippedNoEmail: 1,
+      skippedArchived: 0,
       failed: 0,
       failedContactIds: [],
     });
@@ -361,11 +362,43 @@ describe("requestAddresses", () => {
     expect(k1).not.toBe(k2);
   });
 
+  it("skips an archived contact even when its id is passed", async () => {
+    answer();
+    await dbAdmin.update(contacts).set({ archivedAt: new Date() }).where(eq(contacts.id, C));
+    await expect(requestAddresses({ contactIds: [A, C] })).resolves.toEqual({
+      sent: 1,
+      skippedNoEmail: 0,
+      skippedArchived: 1,
+      failed: 0,
+      failedContactIds: [],
+    });
+    expect(Object.keys(sentLinks())).toEqual(["ana@ra.test"]);
+    expect(await liveTokens(C)).toEqual([]);
+    expect(
+      await dbAdmin.select().from(emailSends).where(eq(emailSends.contactId, C)),
+    ).toEqual([]);
+  });
+
+  it("sends nothing when every target is archived", async () => {
+    await dbAdmin.update(contacts).set({ archivedAt: new Date() }).where(eq(contacts.id, A));
+    await expect(
+      requestAddresses({ recipients: [{ contactId: A, recipient: "primary" }] }),
+    ).resolves.toEqual({
+      sent: 0,
+      skippedNoEmail: 0,
+      skippedArchived: 1,
+      failed: 0,
+      failedContactIds: [],
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("sends nothing when every target lacks an email", async () => {
     await expect(requestAddresses({ contactIds: [NO_EMAIL] })).resolves.toEqual(
       {
         sent: 0,
         skippedNoEmail: 1,
+        skippedArchived: 0,
         failed: 0,
         failedContactIds: [],
       },
@@ -378,6 +411,7 @@ describe("requestAddresses", () => {
     await expect(requestAddresses({ contactIds: [COUPLE] })).resolves.toEqual({
       sent: 2,
       skippedNoEmail: 0,
+      skippedArchived: 0,
       failed: 0,
       failedContactIds: [],
     });
@@ -473,7 +507,7 @@ describe("requestAddresses", () => {
     answer();
     await expect(
       requestAddresses({ recipients: [{ contactId: COUPLE, recipient: "partner" }] }),
-    ).resolves.toEqual({ sent: 1, skippedNoEmail: 0, failed: 0, failedContactIds: [] });
+    ).resolves.toEqual({ sent: 1, skippedNoEmail: 0, skippedArchived: 0, failed: 0, failedContactIds: [] });
     const [items] = send.mock.calls[0];
     expect(items.map((item) => item.to)).toEqual(["quinn@ra.test"]);
     expect(await isLive(COUPLE, first["pia@ra.test"])).toBe(true);
@@ -484,7 +518,7 @@ describe("requestAddresses", () => {
     answer();
     await expect(
       requestAddresses({ recipients: [{ contactId: A, recipient: "partner" }] }),
-    ).resolves.toEqual({ sent: 0, skippedNoEmail: 1, failed: 0, failedContactIds: [] });
+    ).resolves.toEqual({ sent: 0, skippedNoEmail: 1, skippedArchived: 0, failed: 0, failedContactIds: [] });
     expect(send).not.toHaveBeenCalled();
   });
 
