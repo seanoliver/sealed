@@ -48,7 +48,6 @@ import {
 
 export type ContactFormState = {
   error?: string;
-  /** Set when an archived contact holds the email: where the owner can find and restore it. */
   archivedHref?: string;
   saved?: boolean;
   /**

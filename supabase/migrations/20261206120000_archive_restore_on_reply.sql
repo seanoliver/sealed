@@ -1,8 +1,6 @@
 set lock_timeout = '5s';
 
--- Archiving or restoring is not an edit: it must not move updated_at (replies
--- compare against it) or spend the owner editor's save token. The check is
--- inlined because triggers run as the caller, who cannot reach private functions.
+-- Inlined because triggers run as the caller, who cannot reach private functions.
 create or replace function private.touch_updated_at()
 returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -29,7 +27,6 @@ begin
   return new;
 end $$;
 
--- Unchanged from 20261106130000 except that an applied reply restores an archived contact.
 create or replace function private.apply_token_reply(
   p_token text, p_payload jsonb, p_seen_at timestamptz default null)
 returns text language plpgsql security definer set search_path = '' as $$

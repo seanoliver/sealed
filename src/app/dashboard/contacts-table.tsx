@@ -825,7 +825,6 @@ export function ContactsTable({
     />
   ) : null;
 
-  // Still mounted with no rows, so "Archived X. Undo" outlives the last row.
   if (allRows.length === 0) {
     return (
       <div>

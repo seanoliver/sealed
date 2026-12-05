@@ -19,7 +19,6 @@ function archiveFailureReason({
   return `Couldn't ${verb} ${label}. ${reason}`;
 }
 
-/** `done` is how many went through before a later batch failed. */
 export function archiveFailedText({
   done = 0,
   ...failure

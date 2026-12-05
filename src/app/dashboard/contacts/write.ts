@@ -380,7 +380,6 @@ export async function emailHolder(
   return holder;
 }
 
-/** For the unique-index catch: that transaction is gone, so this opens its own. */
 export async function duplicateEmailAfterRollback(
   claims: SessionClaims,
   address: string | null | undefined,

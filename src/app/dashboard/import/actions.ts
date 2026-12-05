@@ -15,7 +15,6 @@ const importSchema = z
   .array(contactSchema.extend({ country: z.string().trim().min(1).max(120).optional() }))
   .max(1000);
 
-/** `archivedMatches` rows share an email with an archived contact; they are not in `skipped`. */
 export type ImportCounts = { imported: number; skipped: number; archivedMatches: number };
 export type ImportResult = ImportCounts | { error: string };
 
@@ -62,7 +61,6 @@ export async function importContacts(rows: unknown): Promise<ImportResult> {
       }
       const holder = (d: (typeof valid)[number]) =>
         d.email ? archivedByAddress.get(d.email.toLowerCase()) : undefined;
-      // Never auto-restored: the owner archived them on purpose, so they decide.
       const archivedMatches = valid.filter((d) => holder(d) === true).length;
       const fresh = valid.filter((d) => holder(d) === undefined);
       if (fresh.length === 0) {

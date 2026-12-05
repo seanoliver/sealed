@@ -10,7 +10,6 @@ import {
   type ArchiveVerb,
 } from "@/lib/archive-copy";
 
-/** On failure, `remaining` and `label` describe what a retry still has to do. */
 export type ArchiveRun =
   | { ok: true; changed: number }
   | { ok: false; message: string; remaining: string[]; label: string };
