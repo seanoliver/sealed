@@ -79,6 +79,7 @@ const eslintConfig = defineConfig([
       "src/lib/queries/contacts-pinyin-load.test.ts",
       "src/lib/queries/submissions.test.ts",
       "src/lib/queries/export.test.ts",
+      "src/app/dashboard/export/route.test.ts",
       "src/app/dashboard/review/actions.test.ts",
       "src/app/dashboard/review/duplicates.test.ts",
       "src/lib/queries/duplicates.test.ts",

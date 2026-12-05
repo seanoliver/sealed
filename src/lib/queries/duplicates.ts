@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { type SessionClaims } from "@/lib/auth";
 import { withRls, type RlsTx } from "@/lib/db";
 import { books, contactDuplicateDismissals, contacts } from "@/lib/db/schema";
@@ -49,13 +49,16 @@ export async function listDismissedPairs(claims: SessionClaims): Promise<Contact
   });
 }
 
+const activeIn = (bookId: string) =>
+  and(eq(contacts.bookId, bookId), isNull(contacts.archivedAt));
+
 /** Names only, once per request: the layout and the page both need it on every dashboard load. */
 const bookNames = cache(async (claims: SessionClaims) =>
   withRls(claims, async (tx) => {
     const book = await ownBook(tx, claims.sub);
     if (!book) return { names: [], dismissed: [] };
     const [names, dismissed] = await Promise.all([
-      tx.select(NAME_COLUMNS).from(contacts).where(eq(contacts.bookId, book.id)),
+      tx.select(NAME_COLUMNS).from(contacts).where(activeIn(book.id)),
       dismissedPairs(tx, book.id),
     ]);
     return { names, dismissed };
@@ -104,6 +107,7 @@ export async function loadDuplicateReview(
     detectedPairs(claims),
     withRls(claims, async (tx) => {
       const book = await ownBook(tx, claims.sub);
+      // Archived rows too: a reply can match one by name, and applying it restores them.
       return book ? tx.select().from(contacts).where(eq(contacts.bookId, book.id)) : [];
     }),
   ]);

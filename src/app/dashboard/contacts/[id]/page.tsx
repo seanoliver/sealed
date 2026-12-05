@@ -8,6 +8,7 @@ import { NameWithReading } from "@/components/name-with-reading";
 import { householdPrefill } from "@/lib/names";
 import { readingsForContact } from "@/lib/pinyin";
 import { updateContact } from "../actions";
+import { ArchiveContactButton } from "./archive-contact-button";
 import { ContactEditor } from "./contact-editor";
 import { ContactHistory } from "./contact-history";
 import { DeleteContactButton } from "./delete-contact-button";
@@ -67,7 +68,19 @@ export default async function ContactDetailPage({
     >
       <ContactHistory contact={contact} events={events} />
 
-      <div className="mt-6">
+      <div className="mt-6 flex flex-col gap-3">
+        <ArchiveContactButton
+          contactId={contact.id}
+          archivedOn={
+            contact.archivedAt
+              ? contact.archivedAt.toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })
+              : null
+          }
+        />
         <DeleteContactButton contactId={contact.id} />
       </div>
     </ContactEditor>

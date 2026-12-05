@@ -57,6 +57,33 @@ describe("review actions", () => {
     expect(row.status).toBe("rejected");
   });
 
+  describe("a reply from an archived contact", () => {
+    const archive = () =>
+      dbAdmin.execute(sql`update public.contacts set archived_at = now() where id = ${C}`);
+    const pendingId = async () => {
+      const [row] = await dbAdmin.select().from(submissions).where(eq(submissions.bookId, B));
+      return row.id;
+    };
+
+    it("restores the contact with the new address when the owner applies it", async () => {
+      await archive();
+      await dbAdmin.execute(sql`
+        select private.submit_to_book('rv-test-book',
+          '{"full_name":"Satya Rao","email":"SATYA@rv.test","address_line1":"9 Pine St","city":"Tacoma"}'::jsonb)`);
+      await expect(approveMerge({}, form(await pendingId()))).resolves.toEqual({});
+      const [row] = await dbAdmin.select().from(contacts).where(eq(contacts.id, C));
+      expect(row).toMatchObject({ archivedAt: null, addressLine1: "9 Pine St", city: "Tacoma" });
+    });
+
+    it("restores the contact even when the reply changes nothing", async () => {
+      await archive();
+      await queue({ first_name: "Satya", last_name: "Rao", city: "Seattle" });
+      await expect(approveMerge({}, form(S))).resolves.toEqual({});
+      const [row] = await dbAdmin.select().from(contacts).where(eq(contacts.id, C));
+      expect(row.archivedAt).toBeNull();
+    });
+  });
+
   it("using a link reply clears the fields it emptied", async () => {
     await queue({
       first_name: "Satya",

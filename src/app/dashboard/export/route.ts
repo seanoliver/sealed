@@ -3,7 +3,7 @@ import { contactsToCsv } from "@/lib/csv/export";
 import { listCsvRows } from "@/lib/queries/export";
 
 /**
- * Downloads all of the caller's contacts as CSV. Unauthenticated requests are
+ * Downloads the caller's contacts as CSV. Unauthenticated requests are
  * redirected to the entry page by requireUser (redirect() works in route handlers).
  * RLS scopes the select to the caller's own book.
  */

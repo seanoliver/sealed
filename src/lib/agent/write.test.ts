@@ -23,6 +23,7 @@ import {
 import { AgentScopeError } from "./scopes";
 import { mintAgentToken, revokeAgentToken } from "./tokens";
 import { listBookNames } from "@/lib/queries/duplicates";
+import { ARCHIVED_DUPLICATE_EMAIL } from "@/app/dashboard/contacts/write";
 import {
   agentActor,
   createContact,
@@ -369,6 +370,32 @@ describe("agent write tools", () => {
       expect(await listPendingRequests(ctx.claims)).toEqual([]);
     });
 
+    it("uses the archived wording when an archived contact took the email while it waited", async () => {
+      const requestId = await requestEmail(ANA, "taken@wt.test");
+      await dbAdmin.execute(sql`
+        insert into public.contacts (book_id, full_name, email, archived_at)
+        values (${B}, 'Old Taken', 'taken@wt.test', now())`);
+      expect(await approveRequest(ctx.claims, requestId)).toEqual({
+        ok: false,
+        error: `Nothing was changed: ${ARCHIVED_DUPLICATE_EMAIL.toLowerCase()}.`,
+      });
+      expect((await stored(ANA)).email).toBe("ana@wt.test");
+    });
+
+    it("uses the archived wording when an archived contact holds the email an undo restores", async () => {
+      const requestId = await requestEmail(ANA, "ana.new@wt.test");
+      await approveRequest(ctx.claims, requestId);
+      const [event] = await eventsOf(ANA);
+      await dbAdmin.execute(sql`
+        insert into public.contacts (book_id, full_name, email, archived_at)
+        values (${B}, 'Old Ana', 'ana@wt.test', now())`);
+      expect(await undoAgentChange(ctx.claims, event.id, { source: "owner" })).toEqual({
+        ok: false,
+        error: `${ARCHIVED_DUPLICATE_EMAIL}, so the old email can't come back.`,
+      });
+      expect((await stored(ANA)).email).toBe("ana.new@wt.test");
+    });
+
     it("can only be undone by the owner", async () => {
       const requestId = await requestEmail(ANA, "ana.new@wt.test");
       await approveRequest(ctx.claims, requestId);
@@ -397,6 +424,13 @@ describe("agent write tools", () => {
         partnerLastName: "Holloway",
         partnerName: "Mark Holloway",
       });
+    });
+
+    it("tells the agent when the duplicate email belongs to an archived contact", async () => {
+      await dbAdmin.execute(sql`update public.contacts set archived_at = now() where id = ${CARA}`);
+      await expect(create({ first_name: "A", email: "cara@wt.test" })).rejects.toThrow(
+        "An archived contact already has this email",
+      );
     });
 
     it("refuses a duplicate email and a missing first name", async () => {

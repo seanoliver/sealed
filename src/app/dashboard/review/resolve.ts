@@ -227,12 +227,14 @@ export async function approveMergeAs(
         return { kind: "not_found" };
       }
 
-      if (!set) {
+      // Applying a reply always restores an archived contact, even when nothing else changes.
+      const restore = existing.archivedAt === null ? {} : { archivedAt: null };
+      if (!set && existing.archivedAt === null) {
         return { kind: "ok", contactId: existing.id, diff: undefined };
       }
       const [row] = await tx
         .update(contacts)
-        .set(set)
+        .set({ ...set, ...restore })
         .where(
           and(eq(contacts.id, existing.id), eq(contacts.bookId, book.id)),
         )

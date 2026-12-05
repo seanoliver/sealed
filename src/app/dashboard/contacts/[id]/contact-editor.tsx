@@ -267,7 +267,7 @@ export function ContactEditor({
         }}
         className="mt-4 flex scroll-mt-14 flex-col gap-5 rounded-xl border border-border bg-card p-4 shadow-sm sm:mt-2 sm:p-8"
       >
-        {state.error ? <FormError message={state.error} /> : null}
+        {state.error ? <FormError message={state.error} archivedHref={state.archivedHref} /> : null}
         <div>
           <h1 className="font-serif text-2xl leading-tight text-foreground">{heading}</h1>
           {intro ? <p className="mt-1 text-sm text-pretty text-muted-foreground">{intro}</p> : null}

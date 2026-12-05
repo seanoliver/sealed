@@ -10,10 +10,13 @@ import {
   useState,
   useTransition,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import Link from "next/link";
+import { ArchivedContactLink } from "@/components/contact-form";
 import { useRouter } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
+import { Archive, Ellipsis } from "lucide-react";
 import {
   columnResizingFeature,
   columnSizingFeature,
@@ -40,7 +43,12 @@ import {
   requestAddresses,
   type RequestAddressesResult,
 } from "@/app/dashboard/actions";
-import { patchContact } from "@/app/dashboard/contacts/actions";
+import {
+  archiveContacts,
+  patchContact,
+  unarchiveContacts,
+} from "@/app/dashboard/contacts/actions";
+import { archiveDoneText, contactsLabel, type ArchiveVerb } from "@/lib/archive-copy";
 import { COUNTRY_OPTIONS, countryName } from "@/lib/address";
 import {
   approveMerge,
@@ -82,6 +90,7 @@ import { type Readings } from "@/lib/readings";
 import { NameWithReading } from "@/components/name-with-reading";
 import { compareLastName, lastNameKey, type StoredNames } from "@/lib/names";
 import { type HouseholdFieldErrors } from "@/lib/validation/household";
+import { ArchiveFailedAlert, runArchive } from "./archive-controls";
 import { BookSummary } from "./book-summary";
 import { chipBase, chipLabels, chipStyles } from "./status-chip-styles";
 import {
@@ -155,11 +164,11 @@ type FieldColumn = {
 
 const FIELD_COLUMNS: FieldColumn[] = [
   { field: "email", label: "Emails", size: 210, maxLength: 320 },
-  { field: "address_line1", label: "Street", size: 160, maxLength: 200 },
+  { field: "address_line1", label: "Street", size: 150, maxLength: 200 },
   { field: "city", label: "City", size: 110, maxLength: 120 },
   { field: "state_region", label: "Region", size: 110, maxLength: 120 },
   { field: "postal_code", label: "Postal code", size: 110, maxLength: 20 },
-  { field: "country_code", label: "Country", size: 130, maxLength: 2 },
+  { field: "country_code", label: "Country", size: 110, maxLength: 2 },
 ];
 
 function countryLabel(row: SheetRow): string {
@@ -223,7 +232,7 @@ const columns = helper.columns([
   helper.accessor((row) => sheetName(row.names).line, {
     id: NAME_COLUMN,
     header: "Name",
-    size: 230,
+    size: 180,
     minSize: 100,
     sortFn: "text",
     enableHiding: false,
@@ -241,7 +250,7 @@ const columns = helper.columns([
   helper.accessor((row) => statusRank(row), {
     id: "status",
     header: "Status",
-    size: 160,
+    size: 132,
     minSize: 80,
     sortFn: "basic",
     sortDescFirst: false,
@@ -374,6 +383,10 @@ const cellInputClasses =
 const kbdClasses =
   "rounded border border-b-2 border-border bg-card px-1 font-mono text-[11px] text-foreground/80";
 const cellClasses = "h-9 border-b border-border/60 px-2.5";
+const rowActionClasses =
+  "inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[[data-popup-open]]:opacity-100 hover:bg-muted hover:text-foreground";
+const menuItemClasses =
+  "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 outline-none select-none data-disabled:opacity-50 data-highlighted:bg-muted";
 
 const SAVE_FAILED = "Couldn't save. Check your connection and try again.";
 const SAVE_STALLED = "Still saving. The change may go through even if you cancel.";
@@ -389,7 +402,7 @@ const SEND_PENDING = "Still sending address requests. Try again when they finish
  */
 type ConfirmState = SendPlan & { mode: "selected" | "shown" | "attention" };
 
-type EditState = { id: string; error?: string; stalled?: boolean };
+type EditState = { id: string; error?: string; archivedHref?: string; stalled?: boolean };
 
 type SavedOverlay = {
   id: string;
@@ -400,15 +413,24 @@ type SavedOverlay = {
 
 type SortChoice = "default" | "last_name";
 
+type ArchiveChange = {
+  verb: ArchiveVerb;
+  ids: string[];
+  label: string;
+  single?: boolean;
+};
+
 export function ContactsTable({
   rows: allRows,
   book,
   searching,
   duplicatePairs = [],
+  empty,
 }: {
   rows: SheetRow[];
   book: BookCounts;
   searching: boolean;
+  empty: ReactNode;
   duplicatePairs?: readonly (readonly [string, string])[];
 }) {
   // The ids are captured when the filter turns on, so a row being fixed stays
@@ -473,6 +495,24 @@ export function ContactsTable({
   // the saved values so the row does not flash back to the old ones.
   const [saved, setSaved] = useState<SavedOverlay | null>(null);
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
+  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const archivingRef = useRef(false);
+  const [archiveFailure, setArchiveFailure] = useState<
+    (ArchiveChange & { message: string }) | null
+  >(null);
+  const [archiveDone, setArchiveDone] = useState<{
+    text: string;
+    undo: ArchiveChange | null;
+  } | null>(null);
+  const archiveButtonRef = useRef<HTMLButtonElement>(null);
+  const archivePanelRef = useRef<HTMLDivElement>(null);
+  const archiveConfirmRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!archiveConfirmOpen) return;
+    archivePanelRef.current?.scrollIntoView({ block: "nearest" });
+    archiveConfirmRef.current?.focus({ preventScroll: true });
+  }, [archiveConfirmOpen]);
 
   const table = useTable(
     {
@@ -579,14 +619,13 @@ export function ContactsTable({
     }, SAVE_STALL_MS);
     void (async () => {
       let error: string | undefined;
+      let archivedHref: string | undefined;
       try {
-        error = (
-          await patchContact(row.id, {
-            values: patch,
-            household: names ? householdPatchInput(names) : undefined,
-            namesBase: names && household ? household.base : undefined,
-          })
-        ).error;
+        ({ error, archivedHref } = await patchContact(row.id, {
+          values: patch,
+          household: names ? householdPatchInput(names) : undefined,
+          namesBase: names && household ? household.base : undefined,
+        }));
       } catch {
         error = SAVE_FAILED;
       }
@@ -595,7 +634,7 @@ export function ContactsTable({
       setIsSaving(false);
       const stillEditing = editingIdRef.current === row.id;
       if (error && stillEditing) {
-        setEditState({ id: row.id, error });
+        setEditState({ id: row.id, error, archivedHref });
       } else if (error) {
         setNotice(
           `Your change to ${row.original.names.fullName} wasn't saved. ${error}`,
@@ -671,6 +710,46 @@ export function ContactsTable({
     });
   }
 
+  function changeArchive(change: ArchiveChange) {
+    if (archivingRef.current) return;
+    archivingRef.current = true;
+    setArchiving(true);
+    setArchiveFailure(null);
+    setArchiveDone(null);
+    void (async () => {
+      const run = await runArchive(
+        change.verb === "archive" ? archiveContacts : unarchiveContacts,
+        change.ids,
+        change,
+      );
+      archivingRef.current = false;
+      setArchiving(false);
+      setArchiveConfirmOpen(false);
+      if (!run.ok) {
+        setArchiveFailure({ ...change, ids: run.remaining, label: run.label, message: run.message });
+        return;
+      }
+      if (change.verb === "archive") {
+        const gone = new Set(change.ids);
+        table.setRowSelection((current) =>
+          Object.fromEntries(Object.entries(current).filter(([id]) => !gone.has(id))),
+        );
+      }
+      setArchiveDone({
+        text: archiveDoneText(change),
+        undo:
+          change.verb === "archive" && change.single
+            ? { ...change, verb: "restore" }
+            : null,
+      });
+    })();
+  }
+
+  function closeArchiveConfirm() {
+    setArchiveConfirmOpen(false);
+    archiveButtonRef.current?.focus();
+  }
+
   const doubled = confirm ? doubledHouseholds(duplicatePairs, confirm.input, rows) : 0;
 
   const banner =
@@ -720,10 +799,48 @@ export function ContactsTable({
     .getAllLeafColumns()
     .filter((column) => column.getCanHide());
 
+  const archiveDoneBanner = archiveDone ? (
+        <div
+          role="status"
+          className="mt-4 flex flex-wrap items-center gap-x-1 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200"
+        >
+          <span>{archiveDone.text}</span>
+          {archiveDone.undo ? (
+            <button
+              type="button"
+              disabled={archiving}
+              onClick={() => archiveDone.undo && changeArchive(archiveDone.undo)}
+              className="cursor-pointer underline underline-offset-2 hover:text-green-900 disabled:cursor-default disabled:opacity-60 dark:hover:text-green-100"
+            >
+              Undo
+            </button>
+          ) : null}
+        </div>
+  ) : null;
+  const archiveFailedAlert = archiveFailure ? (
+    <ArchiveFailedAlert
+      message={archiveFailure.message}
+      busy={archiving}
+      onRetry={() => changeArchive(archiveFailure)}
+    />
+  ) : null;
+
+  if (allRows.length === 0) {
+    return (
+      <div>
+        {archiveDoneBanner}
+        {archiveFailedAlert}
+        {empty}
+      </div>
+    );
+  }
+
   return (
     <ShowPinyin value={pinyin.show}>
     <div>
       {banner}
+
+      {archiveDoneBanner}
 
       <BookSummary
         book={book}
@@ -754,6 +871,7 @@ export function ContactsTable({
           disabled={selectedCount === 0 || isSending || isSaving || sendLost}
           onClick={() => {
             const selected = new Set(selectedIds);
+            setArchiveConfirmOpen(false);
             setConfirm({
               mode: "selected",
               ...sendPlan(
@@ -767,9 +885,25 @@ export function ContactsTable({
           Request addresses{selectedCount > 0 ? ` (${selectedCount})` : ""}
         </button>
         <button
+          ref={archiveButtonRef}
+          type="button"
+          disabled={selectedCount === 0 || archiving}
+          aria-expanded={archiveConfirmOpen}
+          onClick={() => {
+            setConfirm(null);
+            setArchiveFailure(null);
+            setArchiveConfirmOpen(true);
+          }}
+          className={buttonClasses}
+        >
+          <Archive aria-hidden="true" className="size-4" />
+          Archive{selectedCount > 0 ? ` (${selectedCount})` : ""}
+        </button>
+        <button
           type="button"
           disabled={rows.length === 0 || isSending || isSaving || sendLost}
           onClick={() => {
+            setArchiveConfirmOpen(false);
             // All VISIBLE rows (search-filtered), never the whole book. The
             // no-email ones are included so the server reports them skipped.
             // slice: the action caps at 1000 ids per request.
@@ -783,7 +917,8 @@ export function ContactsTable({
               ...sendPlan(targets, { attentionOnly: attentionIds !== null }),
             });
           }}
-          className={buttonClasses}
+          // On phones the bar would wrap to three lines with a selection.
+          className={`${buttonClasses} ${selectedCount > 0 ? "max-md:hidden" : ""}`}
         >
           Send to all shown
         </button>
@@ -1000,12 +1135,59 @@ export function ContactsTable({
         </div>
       ) : null}
 
+      {archiveConfirmOpen ? (
+        <div
+          ref={archivePanelRef}
+          role="dialog"
+          aria-modal="false"
+          aria-label="Confirm archive"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeArchiveConfirm();
+            }
+          }}
+          className="mt-3 rounded-xl border border-input bg-card p-4 shadow-sm"
+        >
+          <p className="text-sm text-foreground/80">
+            Archive <strong>{contactsLabel(selectedCount)}</strong>? They leave your address book
+            and its counts, and get no more address requests. Nothing is deleted. Restore them any
+            time from Archived.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              ref={archiveConfirmRef}
+              type="button"
+              disabled={selectedCount === 0 || archiving}
+              onClick={() =>
+                changeArchive({
+                  verb: "archive",
+                  ids: selectedIds,
+                  label: contactsLabel(selectedCount),
+                })
+              }
+              className={primaryButtonClasses}
+            >
+              Archive {contactsLabel(selectedCount)}
+            </button>
+            <button type="button" onClick={closeArchiveConfirm} className={buttonClasses}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {archiveFailedAlert}
+
       {(editing?.error ?? notice) ? (
         <p
           role="alert"
           className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
         >
           {editing?.error ?? notice}
+          {editing?.error && editing.archivedHref ? (
+            <ArchivedContactLink href={editing.archivedHref} />
+          ) : null}
         </p>
       ) : null}
 
@@ -1091,6 +1273,16 @@ export function ContactsTable({
                       onRefocused={() => setRefocusId(null)}
                       onFocusRow={() => setCursorId(row.id)}
                       onEdit={() => startEdit(row)}
+                      onOpen={() => router.push(`/dashboard/contacts/${row.id}`)}
+                      archiving={archiving}
+                      onArchive={() =>
+                        changeArchive({
+                          verb: "archive",
+                          ids: [row.id],
+                          label: row.original.names.fullName,
+                          single: true,
+                        })
+                      }
                       onKeyDown={(event) => onRowKeyDown(event, row, index)}
                     />
                   );
@@ -1241,7 +1433,7 @@ function HeaderCell({
             : undefined
       }
       style={{ width: header.getSize() }}
-      className="relative h-8 border-b border-border bg-secondary/40 px-2.5 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+      className={`${column.id === "actions" ? "sticky right-0 z-10" : "relative"} h-8 border-b border-border bg-[color-mix(in_oklab,var(--color-secondary)_40%,var(--color-card))] px-2.5 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase`}
     >
       {column.id === "select" ? (
         <input
@@ -1387,6 +1579,9 @@ function ViewRow({
   onRefocused,
   onFocusRow,
   onEdit,
+  onOpen,
+  archiving,
+  onArchive,
   onKeyDown,
 }: RowProps & {
   values: SheetValues;
@@ -1396,6 +1591,9 @@ function ViewRow({
   onRefocused: () => void;
   onFocusRow: () => void;
   onEdit: () => void;
+  onOpen: () => void;
+  archiving: boolean;
+  onArchive: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => void;
 }) {
   const rowRef = useRef<HTMLTableRowElement | null>(null);
@@ -1417,8 +1615,10 @@ function ViewRow({
       }}
       onDoubleClick={onEdit}
       onKeyDown={onKeyDown}
-      className={`group outline-none focus-visible:[&>td]:bg-primary/10 focus-visible:[&>td:first-child]:shadow-[inset_2px_0_0_var(--color-primary)] ${
-        isSelected ? "[&>td]:bg-primary/5" : "hover:[&>td]:bg-muted/50"
+      className={`group outline-none focus-visible:[&>td]:bg-[color-mix(in_oklab,var(--color-primary)_10%,var(--color-card))] focus-visible:[&>td:first-child]:shadow-[inset_2px_0_0_var(--color-primary)] ${
+        isSelected
+          ? "[&>td]:bg-[color-mix(in_oklab,var(--color-primary)_5%,var(--color-card))]"
+          : "hover:[&>td]:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))] has-[[data-popup-open]]:[&>td]:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-card))]"
       }`}
     >
       {cells.map((cell) => {
@@ -1504,16 +1704,49 @@ function ViewRow({
           );
         }
         return (
-          <td key={cell.id} className={`${cellClasses} text-right`}>
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={`Edit ${names.fullName}`}
-              onClick={onEdit}
-              className="h-7 rounded-md px-2 text-xs font-medium text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-muted hover:text-foreground"
-            >
-              Edit
-            </button>
+          <td key={cell.id} className={`${cellClasses} sticky right-0 z-10 bg-card text-right`}>
+            <span className="inline-flex items-center justify-end">
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={`Edit ${names.fullName}`}
+                onClick={onEdit}
+                className={rowActionClasses}
+              >
+                Edit
+              </button>
+              <Menu.Root>
+                <Menu.Trigger
+                  tabIndex={-1}
+                  aria-label={`More actions for ${names.fullName}`}
+                  onDoubleClick={(event) => event.stopPropagation()}
+                  className={`${rowActionClasses} data-popup-open:bg-muted data-popup-open:text-foreground`}
+                >
+                  <Ellipsis aria-hidden="true" className="size-4" />
+                </Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner sideOffset={2} align="end" className="z-50 outline-none">
+                    <Menu.Popup className="min-w-44 rounded-lg border border-border bg-card p-1 text-sm text-foreground shadow-md outline-none">
+                      <Menu.Item onClick={onOpen} className={menuItemClasses}>
+                        Open
+                      </Menu.Item>
+                      <Menu.Item onClick={onEdit} className={menuItemClasses}>
+                        Edit
+                      </Menu.Item>
+                      <Menu.Separator className="my-1 h-px bg-border" />
+                      <Menu.Item
+                        disabled={archiving}
+                        onClick={onArchive}
+                        className={menuItemClasses}
+                      >
+                        <Archive aria-hidden="true" className="size-4" />
+                        Archive
+                      </Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+            </span>
           </td>
         );
       })}

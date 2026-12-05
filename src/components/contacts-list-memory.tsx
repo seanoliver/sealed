@@ -34,9 +34,19 @@ function write(key: string, value: string | null) {
   } catch {}
 }
 
-export function ContactsListMemory({ query }: { query: string }) {
+export function ContactsListMemory({
+  query,
+  view = "active",
+}: {
+  query: string;
+  view?: "active" | "archived";
+}) {
   useEffect(() => {
-    const url = query ? `${LIST_PATH}?${new URLSearchParams({ q: query })}` : LIST_PATH;
+    const params = new URLSearchParams({
+      ...(view === "archived" ? { view } : {}),
+      ...(query ? { q: query } : {}),
+    });
+    const url = params.size > 0 ? `${LIST_PATH}?${params}` : LIST_PATH;
     const saved = read();
     if (flagged() && saved?.url === url) window.scrollTo(0, saved.y);
     write(RESTORE_KEY, null);
@@ -46,7 +56,7 @@ export function ContactsListMemory({ query }: { query: string }) {
     save();
     window.addEventListener("scroll", save, { passive: true });
     return () => window.removeEventListener("scroll", save);
-  }, [query]);
+  }, [query, view]);
   return null;
 }
 

@@ -93,10 +93,11 @@ const EMAIL_FIELDS: ReadonlySet<ReviewField> = new Set(["email", "partner_email"
 
 type CardModel = { id: string; submittedAtLabel: string; readings: Readings } & (
   | { kind: "malformed" }
-  | { kind: "new"; fields: FieldRow[]; nameMatch?: { name: string; address: string | null; comparable: boolean } }
+  | { kind: "new"; fields: FieldRow[]; nameMatch?: { name: string; address: string | null; comparable: boolean; archived: boolean } }
   | {
       kind: "merge";
       contactName: string;
+      archived: boolean;
       rows: DiffRow[];
       comparing?: string;
     }
@@ -196,6 +197,7 @@ async function toCardModel(
         name: householdLine(pickStoredNames(namedContact)),
         address: addressLine(namedContact),
         comparable,
+        archived: namedContact.archivedAt !== null,
       },
       fields: present(TOKEN_UPDATE_FIELDS).map((field) => ({
         field,
@@ -229,6 +231,7 @@ async function toCardModel(
     readings: await readingsForContact(matchedContact, { extra: people }),
     kind: "merge",
     contactName: matchedContact.fullName,
+    archived: matchedContact.archivedAt !== null,
     comparing: comparing?.id,
     rows: [
       ...present(MERGE_FIELDS),
@@ -356,6 +359,7 @@ export default async function ReviewPage({
               {card.kind === "new" && card.nameMatch ? (
                 <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
                   Possible match by name: <span className="font-medium">{card.nameMatch.name}</span>
+                  {card.nameMatch.archived ? " (archived)" : ""}
                   {card.nameMatch.address ? `, ${card.nameMatch.address}` : ""}.
                   {card.nameMatch.comparable
                     ? null
@@ -365,6 +369,12 @@ export default async function ReviewPage({
               {card.kind === "merge" && card.comparing ? (
                 <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
                   Matched by name only, so this could be someone else. Any email in this reply is ignored.
+                </p>
+              ) : null}
+
+              {card.kind === "merge" && card.archived ? (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  This contact is archived. Applying the update restores them to your address book.
                 </p>
               ) : null}
 

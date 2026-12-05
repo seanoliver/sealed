@@ -64,6 +64,7 @@ export const contacts = pgTable("contacts", {
   legacyCountry: text("country"),
   notes: text("notes"),
   lastSaveToken: uuid("last_save_token"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

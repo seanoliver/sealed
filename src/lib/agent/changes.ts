@@ -4,7 +4,7 @@ import {
   insertAgentEvent,
   recordContactEvent,
   snapshotToRow,
-  DUPLICATE_EMAIL,
+  duplicateEmailAfterRollback,
   EMAIL_FIELDS,
   GENERIC_ERROR,
   type Actor,
@@ -216,6 +216,7 @@ export async function undoAgentChange(
     | { kind: "refused"; error: string }
     | { kind: "ok"; contactId: string; diff: Diff; eventId?: string };
   let outcome: Outcome;
+  let restoring: { email?: unknown; contactId: string } | undefined;
   try {
     outcome = await withRls(claims, async (tx): Promise<Outcome> => {
       const [event] = await tx
@@ -259,6 +260,7 @@ export async function undoAgentChange(
             "This contact changed after the agent's edit, so undoing it would overwrite newer values. Edit the contact instead.",
         };
       }
+      restoring = { email: diff.before.email, contactId: event.contactId };
       await tx
         .update(contacts)
         .set(snapshotToRow(diff.before))
@@ -274,7 +276,12 @@ export async function undoAgentChange(
     });
   } catch (err) {
     if (isUniqueViolation(err, "contacts_book_email_unique")) {
-      return { ok: false, error: `${DUPLICATE_EMAIL}, so the old email can't come back.` };
+      const { error } = await duplicateEmailAfterRollback(
+        claims,
+        typeof restoring?.email === "string" ? restoring.email : undefined,
+        { contactId: restoring?.contactId },
+      );
+      return { ok: false, error: `${error}, so the old email can't come back.` };
     }
     logDbError("[ag] [undoAgentChange] failed", err);
     return { ok: false, error: GENERIC_ERROR };

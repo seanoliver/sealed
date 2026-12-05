@@ -60,6 +60,26 @@ test("the card counts the book by route and status", async () => {
   await expect(summary()).toContainText("1 already has an address.");
 });
 
+test("archiving a contact lowers the counts and restoring brings them back", async () => {
+  await page.goto("/dashboard");
+  // Wait for hydration: a click before it does nothing.
+  await page.waitForFunction(() => {
+    const el = document.querySelector('table[aria-label="Contacts"]');
+    return el !== null && Object.keys(el).some((key) => key.startsWith("__reactFiber"));
+  });
+  await rows().filter({ hasText: "Nell Noaddress" }).hover();
+  await page.getByRole("button", { name: "More actions for Nell Noaddress" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(summary()).toContainText("4 contacts");
+  await expect(summary()).toContainText("4 envelopes: 2 with an address, 2 without");
+  await expect(count(/^To email/)).toContainText("2");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(summary()).toContainText("5 contacts");
+  await expect(summary()).toContainText("5 envelopes: 2 with an address, 3 without");
+  await expect(count(/^To email/)).toContainText("3");
+});
+
 test("a count filters the table and tapping it again clears", async () => {
   await page.goto("/dashboard");
   const filter = count("No mailing address (3)");

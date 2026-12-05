@@ -1,7 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { dbAdmin } from "@/lib/db/admin";
-import { countDetectedDuplicates, dismissDuplicateAs, findDuplicateOf, listDetectedDuplicates } from "./duplicates";
+import {
+  countDetectedDuplicates,
+  dismissDuplicateAs,
+  findDuplicateOf,
+  listDetectedDuplicates,
+  loadDuplicateReview,
+} from "./duplicates";
 
 const U = "00000000-0000-4000-8000-0000000dd101";
 const OTHER = "00000000-0000-4000-8000-0000000dd102";
@@ -52,6 +58,13 @@ describe("detected duplicates", () => {
     await expect(findDuplicateOf({ sub: U }, THEO)).resolves.toMatchObject({ id: NINA });
     await dismissDuplicateAs({ sub: U }, THEO, NINA);
     await expect(findDuplicateOf({ sub: U }, THEO)).resolves.toBeUndefined();
+  });
+
+  it("gives Review archived contacts to match replies against, but pairs only active ones", async () => {
+    await dbAdmin.execute(sql`update public.contacts set archived_at = now() where id = ${NINA}`);
+    const review = await loadDuplicateReview({ sub: U });
+    expect(review.contacts.map((row) => row.id).sort()).toEqual([THEO, NINA, ANA].sort());
+    expect(review.pairs).toEqual([]);
   });
 
   it("treats dismissing twice as done", async () => {

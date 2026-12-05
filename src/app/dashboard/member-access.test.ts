@@ -89,6 +89,7 @@ describe("a linked member working in the owner's book", () => {
     await expect(importContacts([{ full_name: "Imported By Member" }])).resolves.toEqual({
       imported: 1,
       skipped: 0,
+      archivedMatches: 0,
     });
     const rows = await dbAdmin.select().from(contacts).where(eq(contacts.fullName, "Imported By Member"));
     expect(rows.map((row) => row.bookId)).toEqual([BOOK]);
