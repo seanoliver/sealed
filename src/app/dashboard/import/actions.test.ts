@@ -122,6 +122,26 @@ describe("importContacts", () => {
     expect((await rows()).map((row) => row.fullName)).toEqual(["Archived Bo", "Existing Ana", "New Cy"]);
   });
 
+  it("counts an email held by both an active and an archived contact as the active one's", async () => {
+    // Both orders, so the fold is checked whichever holder the query returns last.
+    await dbAdmin.execute(sql`
+      insert into public.contacts (book_id, full_name, email, personal_email, archived_at) values
+        (${B}, 'Active Di', 'di@im.test', null, null),
+        (${B}, 'Archived Di', null, 'di@im.test', now()),
+        (${B}, 'Archived Ed', 'ed@im.test', null, now()),
+        (${B}, 'Active Ed', null, 'ed@im.test', null)`);
+    await expect(importContacts([{ full_name: "Di Again", email: "di@im.test" }])).resolves.toEqual({
+      imported: 0,
+      skipped: 1,
+      archivedMatches: 0,
+    });
+    await expect(importContacts([{ full_name: "Ed Again", email: "ED@im.test" }])).resolves.toEqual({
+      imported: 0,
+      skipped: 1,
+      archivedMatches: 0,
+    });
+  });
+
   it("imports the partner's email, dropping one that repeats the email", async () => {
     await expect(
       importContacts([

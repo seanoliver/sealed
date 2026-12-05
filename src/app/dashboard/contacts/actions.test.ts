@@ -227,6 +227,14 @@ describe("owner edits of the partner's email", () => {
         expect(await stored()).toMatchObject({ email: "ana@ce.test", personalEmail: null });
       });
 
+      it("says so when the form's primary email hits the unique index", async () => {
+        await expect(updateContact({}, await editForm({ email: "CAL@ce.test" }))).resolves.toMatchObject({
+          error: ARCHIVED_DUPLICATE_EMAIL,
+          archivedHref,
+        });
+        expect((await stored()).email).toBe("ana@ce.test");
+      });
+
       it("keeps the plain wording when an active contact holds it too", async () => {
         await dbAdmin.execute(sql`
           insert into public.contacts (book_id, full_name, personal_email)
@@ -612,6 +620,16 @@ describe("archiving contacts", () => {
     await expect(unarchiveContacts(["not-a-uuid"])).resolves.toEqual({
       error: "Contact not found.",
     });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("refuses more than 1,000 ids and archives none of them", async () => {
+    const ids = [
+      AR_ANA,
+      ...Array.from({ length: 1000 }, (_, i) => `30000000-0000-4000-8000-${i.toString(16).padStart(12, "0")}`),
+    ];
+    await expect(archiveContacts(ids)).resolves.toEqual({ error: "Contact not found." });
+    expect(await archivedAt([AR_ANA])).toEqual({ [AR_ANA]: null });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
