@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en" class="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sealed: archive contacts, three options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ---------- Page chrome (not Sealed) ---------- */
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+body { margin: 0; background: #e9e7e2; color: #26221d; font: 15px/1.5 Inter, ui-sans-serif, system-ui, sans-serif; }
+.doc { max-width: 1688px; margin: 0 auto; padding: 0 24px 96px; }
+.index { position: sticky; top: 0; z-index: 100; background: #26221d; color: #f4f1ea; }
+.index-in { max-width: 1688px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; }
+.index b { font-weight: 600; margin-right: 8px; }
+.index a { color: #f4f1ea; text-decoration: none; padding: 3px 8px; border-radius: 6px; }
+.index a:hover { background: #ffffff22; }
+.index .sub a { color: #c9c3b6; padding: 3px 4px; }
+.intro { max-width: 880px; padding: 40px 0 8px; }
+.intro h1, .opt-head h2, .rec h2 { font-family: Fraunces, Georgia, serif; font-weight: 500; letter-spacing: -0.01em; margin: 0 0 8px; }
+.intro h1 { font-size: 34px; line-height: 1.15; }
+.intro p, .opt-head p, .rec p { margin: 8px 0; }
+.box { max-width: 880px; background: #f6f4ef; border: 1px solid #d5d0c5; border-radius: 10px; padding: 14px 18px; margin: 16px 0; font-size: 14px; }
+.box h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #6d665a; }
+.box ul { margin: 0; padding-left: 18px; }
+.box li { margin: 4px 0; }
+code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: #00000010; padding: 1px 4px; border-radius: 4px; }
+.opt { margin-top: 72px; border-top: 3px solid #26221d; padding-top: 24px; }
+.opt-head { display: grid; grid-template-columns: minmax(0, 880px); }
+.opt-head h2 { font-size: 28px; }
+.opt-head h2 span { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #26221d; color: #f4f1ea; font: 600 16px Inter, sans-serif; margin-right: 10px; vertical-align: 4px; }
+.procon { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 880px; margin-top: 12px; }
+.procon > div { background: #f6f4ef; border: 1px solid #d5d0c5; border-radius: 10px; padding: 12px 16px; font-size: 14px; }
+.procon h3 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.procon .good h3 { color: #2f6b3c; } .procon .bad h3 { color: #9a3a2c; }
+.procon ul { margin: 0; padding-left: 18px; } .procon li { margin: 4px 0; }
+.state { margin-top: 44px; }
+.state > h3 { font: 600 16px Inter, sans-serif; margin: 0 0 12px; }
+.state > h3 small { font-weight: 400; color: #6d665a; margin-left: 8px; font-size: 13px; }
+.frames { display: grid; grid-template-columns: 1200px 390px; gap: 32px; align-items: start; width: 1622px; }
+.col > .cap { font-size: 12px; color: #6d665a; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .06em; }
+.frame { position: relative; overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px #00000022, 0 12px 28px -18px #00000066; }
+.frame.d { width: 1200px; } .frame.p { width: 390px; min-height: 720px; }
+.notes { margin: 10px 0 0; padding-left: 18px; font-size: 13.5px; color: #3d382f; }
+.notes li { margin: 3px 0; }
+.notes kbd, .rec kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid #b9b3a6; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; }
+.rec { margin-top: 88px; border-top: 3px solid #26221d; padding-top: 24px; max-width: 880px; }
+.rec h2 { font-size: 28px; }
+.rec table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 16px 0; }
+.rec th, .rec td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #d5d0c5; vertical-align: top; }
+.rec th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6d665a; }
+.scaled-note { font-size: 12px; color: #6d665a; margin: 4px 0 0; }
+
+/* ---------- Sealed look, rebuilt from src/app/globals.css and the dashboard components ---------- */
+.app {
+  --background: oklch(0.978 0.008 83); --foreground: oklch(0.248 0.014 62);
+  --card: oklch(0.995 0.004 90); --primary: oklch(0.44 0.086 245); --primary-foreground: oklch(0.985 0.006 90);
+  --secondary: oklch(0.955 0.012 82); --secondary-foreground: oklch(0.33 0.016 62);
+  --muted: oklch(0.955 0.012 82); --muted-foreground: oklch(0.53 0.018 66);
+  --accent: oklch(0.93 0.02 240); --accent-foreground: oklch(0.38 0.07 245);
+  --destructive: oklch(0.52 0.17 27); --border: oklch(0.9 0.014 78); --input: oklch(0.9 0.014 78);
+  --p5: color-mix(in oklab, var(--primary) 5%, transparent); --p10: color-mix(in oklab, var(--primary) 10%, transparent);
+  --b60: color-mix(in oklab, var(--border) 60%, transparent); --fg80: color-mix(in oklab, var(--foreground) 80%, transparent);
+  --fg70: color-mix(in oklab, var(--foreground) 70%, transparent);
+  background: var(--background); color: var(--foreground);
+  font: 14px/1.43 Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; min-height: inherit;
+}
+.frame.p .app { min-height: 720px; }
+.app svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.app a { color: inherit; text-decoration: none; }
+.app .serif { font-family: Fraunces, ui-serif, Georgia, serif; }
+.app .muted { color: var(--muted-foreground); }
+.app .ul { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.hdr { border-bottom: 1px solid color-mix(in oklab, var(--border) 80%, transparent); background: color-mix(in oklab, var(--card) 80%, transparent); }
+.hdr nav { min-height: 64px; padding: 8px 16px; display: flex; align-items: center; gap: 4px; }
+.wm { display: flex; align-items: center; gap: 8px; margin-right: 16px; font: 16px Fraunces, Georgia, serif; }
+.wm svg { width: 16px; height: 16px; color: var(--primary); }
+.beta { border-radius: 99px; background: var(--accent); color: var(--accent-foreground); padding: 2px 8px; font: 600 11px/1.375 Inter, sans-serif; text-transform: uppercase; letter-spacing: .025em; }
+.nl { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; padding: 6px 12px; font-weight: 500; color: var(--muted-foreground); }
+.cp { display: inline-grid; place-items: center; height: 16px; min-width: 16px; border-radius: 99px; background: var(--primary); color: var(--primary-foreground); padding: 0 4px; font: 600 10px/1 Inter, sans-serif; }
+.mbtn { margin-left: auto; position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); }
+.mbtn svg.i { width: 18px; height: 18px; }
+.mbtn i { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.main { padding: 40px 16px 28px; }
+.main.tight { padding-top: 16px; }
+.trow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.trow h1 { font: 400 24px/1.25 Fraunces, Georgia, serif; margin: 0; }
+.trow .bs { display: flex; align-items: center; gap: 8px; }
+.b9, .b8, .b7 { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; border: 1px solid var(--input); background: var(--card); color: var(--foreground); font: 500 14px Inter, sans-serif; white-space: nowrap; }
+.b9 { height: 36px; padding: 0 16px; } .b8 { height: 32px; padding: 0 12px; } .b7 { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.pri { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+.dis { opacity: .5; }
+.srow { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sin { height: 36px; width: 320px; max-width: 100%; flex: 0 1 320px; border-radius: 10px; border: 1px solid var(--input); background: var(--card); padding: 0 12px; display: flex; align-items: center; color: var(--muted-foreground); }
+.seg { display: inline-flex; padding: 2px; border-radius: 10px; background: var(--secondary); border: 1px solid var(--border); }
+.seg span { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 8px; font-weight: 500; color: var(--muted-foreground); }
+.seg span.on { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px #0000001a; }
+.seg em { font-style: normal; font-variant-numeric: tabular-nums; font-weight: 400; color: var(--muted-foreground); }
+.sum { margin-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); padding: 8px 12px; font-size: 12px; color: var(--muted-foreground); }
+.sum b { font-weight: 500; color: var(--foreground); }
+.sum .ul { color: var(--foreground); }
+.tb { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-radius: 14px; padding: 6px 8px; }
+.tb.sel { background: var(--p10); }
+.tb .n { padding: 0 4px; font-weight: 500; }
+.tb .sp { flex: 1; }
+.tb.cutb { flex-wrap: nowrap; align-items: flex-start; } .tb.cutb > span:nth-child(2) { flex: 1; min-width: 0; padding-top: 5px; } .tb.cutb .n { padding-top: 7px; } .tb.cutb .sp { display: none; }
+.panel { margin-top: 12px; border-radius: 14px; border: 1px solid var(--input); background: var(--card); padding: 16px; box-shadow: 0 1px 2px #0000000d; }
+.panel p { margin: 0; color: var(--fg80); }
+.panel .acts { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.alert { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-radius: 10px; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; padding: 10px 16px; }
+.alert span { flex: 1; min-width: 200px; }
+.ok { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-radius: 10px; border: 1px solid #bbf7d0; background: #f0fdf4; color: #166534; padding: 10px 16px; }
+.tw { margin-top: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); box-shadow: 0 1px 2px #0000000d; overflow: hidden; position: relative; }
+.app table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.app th { position: relative; height: 32px; border-bottom: 1px solid var(--border); background: color-mix(in oklab, var(--secondary) 40%, transparent); padding: 0 10px; text-align: left; font: 600 12px Inter, sans-serif; letter-spacing: .025em; text-transform: uppercase; color: var(--muted-foreground); }
+.app th.rz::after { content: ""; position: absolute; top: 6px; bottom: 6px; right: 0; width: 4px; border-radius: 4px; background: var(--border); }
+.app td { height: 36px; border-bottom: 1px solid var(--b60); padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg80); }
+.app td.two { padding-top: 4px; padding-bottom: 4px; }
+.app td.two span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.app tr.s > td { background: var(--p5); }
+.app tr.h > td { background: color-mix(in oklab, var(--muted) 50%, transparent); }
+.app tr.f > td { background: var(--p10); }
+.app tr.f > td:first-child { box-shadow: inset 2px 0 0 var(--primary); }
+.app tr.cut .nm { text-decoration: line-through; color: var(--muted-foreground); }
+.app tr.arch td { color: var(--muted-foreground); }
+.app tr.back > td { background: #fffbeb; }
+.nm { font-weight: 500; color: var(--foreground); }
+.dash { color: color-mix(in oklab, var(--muted-foreground) 50%, transparent); }
+.app input[type=checkbox] { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--primary); }
+.act { text-align: right; overflow: visible !important; position: relative; }
+.tx { display: inline-flex; align-items: center; height: 28px; border-radius: 8px; padding: 0 8px; font: 500 12px Inter, sans-serif; color: var(--muted-foreground); }
+.tx.on { background: var(--muted); color: var(--foreground); }
+.chip { display: inline-flex; align-items: center; border-radius: 99px; border: 1px solid; padding: 1px 8px; font: 500 12px/16px Inter, sans-serif; white-space: nowrap; }
+.c-updated, .c-confirmed { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+.c-none { border-color: var(--border); background: color-mix(in oklab, var(--secondary) 50%, transparent); color: var(--muted-foreground); }
+.c-sent { border-color: #bfdbfe; background: #eff6ff; color: #1e40af; }
+.c-delivered { border-color: #bae6fd; background: #f0f9ff; color: #075985; }
+.c-opened { border-color: #c7d2fe; background: #eef2ff; color: #3730a3; }
+.c-bounced { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+.c-unconfirmed, .c-cut { border-color: #fde68a; background: #fffbeb; color: #78350f; }
+.hints { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted-foreground); }
+.app kbd { border-radius: 4px; border: 1px solid var(--border); border-bottom-width: 2px; background: var(--card); padding: 0 4px; font: 11px ui-monospace, Menlo, monospace; color: var(--fg80); }
+.hints .new { color: var(--foreground); font-weight: 500; }
+.menu { position: absolute; z-index: 5; min-width: 176px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); padding: 4px; box-shadow: 0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a; text-align: left; }
+.menu div { display: flex; align-items: center; gap: 8px; border-radius: 8px; padding: 6px 8px; color: var(--foreground); }
+.menu div.hl { background: var(--muted); }
+.menu hr { border: 0; height: 1px; background: var(--border); margin: 4px 0; }
+.empty { margin-top: 24px; border-radius: 14px; border: 1px dashed var(--input); background: var(--card); padding: 32px; text-align: center; color: var(--muted-foreground); }
+.elide { padding: 6px 12px; text-align: center; font-size: 12px; color: var(--muted-foreground); background: repeating-linear-gradient(135deg, transparent 0 6px, #0000000a 6px 12px); border-bottom: 1px solid var(--b60); }
+/* phone list */
+.pl { list-style: none; margin: 12px 0 0; padding: 0; border-radius: 14px; border: 1px solid var(--border); background: var(--card); overflow: hidden; }
+.pl li { position: relative; padding: 8px 16px; border-bottom: 1px solid var(--b60); overflow: hidden; background: var(--card); }
+.pl li:last-child { border-bottom: 0; }
+.pl li.s { background: var(--p5); } .pl li.back { background: #fffbeb; }
+.pl .in { min-height: 56px; display: flex; align-items: center; gap: 12px; }
+.pl input[type=checkbox] { width: 20px; height: 20px; flex: none; }
+.pl .bd { min-width: 0; flex: 1; }
+.pl .l1 { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pl .l1 .nm { min-width: 0; font-size: 14px; }
+.pl .em { display: block; margin-top: 2px; font-size: 12px; word-break: break-all; color: var(--fg70); }
+.pl .plc { display: block; font-size: 12px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl li.cut .nm { text-decoration: line-through; color: var(--muted-foreground); }
+.pl li.sw .in { transform: translateX(-104px); }
+.pl li.sw .swa { position: absolute; top: 0; right: 0; bottom: 0; width: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--primary); color: var(--primary-foreground); font: 500 12px Inter, sans-serif; }
+/* B: archived tray */
+.tray { margin-top: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); overflow: hidden; }
+.tray .th { display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-weight: 500; }
+.tray .th .sp { flex: 1; }
+.tray .tr { display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 36px; border-top: 1px solid var(--b60); color: var(--muted-foreground); }
+.tray .tr .nm { color: var(--fg80); width: 230px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tray .tr .w { width: 170px; flex: none; } .tray .tr .sp { flex: 1; }
+.frame.p .tray .tr { padding-left: 12px; } .frame.p .tray .tr .nm { width: auto; flex: 1; } .frame.p .tray .tr .w { display: none; }
+/* B: toast (new component) */
+.toast { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); padding: 10px 12px 10px 16px; box-shadow: 0 10px 15px -3px #00000026, 0 4px 6px -4px #0000001a; white-space: nowrap; overflow: hidden; }
+.toast.err { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+.toast .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 62%; background: var(--primary); }
+.frame.p .toast { left: 16px; right: 16px; transform: none; white-space: normal; justify-content: space-between; }
+/* C: cut mode */
+.two-pane { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.cuts { margin-top: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); box-shadow: 0 1px 2px #0000000d; padding: 14px; }
+.cuts h2 { margin: 0; font: 400 18px/1.3 Fraunces, Georgia, serif; }
+.cuts ul { list-style: none; margin: 10px 0 12px; padding: 0; }
+.cuts li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--b60); }
+.cuts li small { display: block; font-size: 12px; color: var(--muted-foreground); }
+.cuts li svg.i { color: var(--muted-foreground); }
+.cutbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 16px; border-top: 1px solid var(--border); background: var(--card); box-shadow: 0 -8px 20px -14px #00000059; }
+.cutbar small { display: block; font-size: 12px; color: var(--muted-foreground); }
+.scrim { position: absolute; inset: 0; background: #00000066; }
+.dlg { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); width: 460px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); padding: 20px; box-shadow: 0 20px 25px -5px #00000033, 0 8px 10px -6px #0000001a; }
+.frame.p .dlg { left: 0; right: 0; top: auto; bottom: 0; width: auto; transform: none; border-radius: 18px 18px 0 0; border-width: 1px 0 0; padding: 20px 16px 24px; }
+.dlg h2 { margin: 0 0 6px; font: 400 20px/1.3 Fraunces, Georgia, serif; }
+.dlg p { margin: 0; color: var(--fg80); }
+.dlg ul { list-style: none; margin: 12px 0; padding: 0; border: 1px solid var(--b60); border-radius: 10px; }
+.dlg li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; border-bottom: 1px solid var(--b60); }
+.dlg li:last-child { border-bottom: 0; }
+.dlg li span:last-child { color: var(--muted-foreground); font-size: 12px; }
+.dlg .acts { display: flex; gap: 8px; }
+.dlg .alert { margin: 0 0 12px; }
+.back-l { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted-foreground); margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="index"><div class="index-in">
+  <b>Sealed · Archive contacts</b>
+  <a href="#shared">Shared rules</a>
+  <span><a href="#A">A · Tabs and a confirm step</a><span class="sub"><a href="#A-1">1</a><a href="#A-2">2</a><a href="#A-3">3</a><a href="#A-4">4</a><a href="#A-5">5</a></span></span>
+  <span><a href="#B">B · Instant, with undo</a><span class="sub"><a href="#B-1">1</a><a href="#B-2">2</a><a href="#B-3">3</a><a href="#B-4">4</a><a href="#B-5">5</a></span></span>
+  <span><a href="#C">C · Cut mode</a><span class="sub"><a href="#C-1">1</a><a href="#C-2">2</a><a href="#C-3">3</a><a href="#C-4">4</a><a href="#C-5">5</a></span></span>
+  <a href="#rec">Recommendation</a>
+</div></div>
+
+<div class="doc">
+<div class="intro">
+  <h1>Archive contacts: three options</h1>
+  <p>Tina sent this year's cuts for the card list and there is no quick way to take many people off it. The decision is to archive, not delete: an archived contact leaves the active address book and can be restored. Each option below covers archiving one contact, archiving several at once, and finding and restoring archived contacts.</p>
+  <p>Every option is drawn at desktop width (1200px) and phone width (390px) in five states: 1 empty archive, 2 rows selected, 3 the confirm or undo moment, 4 the archived view with restore, 5 archive failed on the network. The example book has 148 contacts and four of them are being cut: Marguerite Okafor, Ines Castellanos, Walter Brandt and Gus Pellegrino.</p>
+  <p class="scaled-note" id="scale-note"></p>
+</div>
+
+<div class="box" id="shared">
+  <h3>The same in all three options</h3>
+  <ul>
+    <li><b>Bulk archive uses the existing row selection.</b> Same checkboxes, same <code>Space</code> key, same "N selected" bar. No second selection model.</li>
+    <li><b>Every row becomes selectable.</b> Today a contact with no email cannot be ticked (<code>enableRowSelection</code> requires an email), so Ines Castellanos below could not be bulk-archived. All options lift that rule. "Request addresses" already reports no-email contacts as skipped, so it keeps working.</li>
+    <li><b>Archived contacts leave the counts.</b> The book summary, "Send to all shown" and search cover active contacts only.</li>
+    <li><b>Single archive is also on the contact page</b> (an "Archive contact" button near the bottom), so it is reachable on a phone in every option. The contact page is not drawn here.</li>
+    <li><b>Wording.</b> "Archive" and "Restore" everywhere. No red, because nothing is destroyed.</li>
+  </ul>
+</div>
+<div class="box">
+  <h3>Questions for the backend that no option answers</h3>
+  <ul>
+    <li>If an archived contact still has an open address-request link and replies, does the reply land in Review as usual?</li>
+    <li>Does Export CSV include archived contacts, leave them out, or offer both?</li>
+    <li>Do archived contacts still take part in duplicate detection?</li>
+  </ul>
+</div>
+
+<div id="options"></div>
+
+<section class="rec" id="rec">
+  <h2>Recommendation: build A, and borrow undo from B for single archives</h2>
+  <p><b>Build option A.</b> It is the smallest change that does the whole job, and every piece of it already has a twin in the dashboard: the inline confirm panel is the "Confirm address request" panel, the error is the red alert the table already shows when a save fails, and the Active / Archived switch behaves like the existing filter pills. The cuts job is a list of names Tina already wrote down, so the work is search, tick, repeat, then one "Archive (N)". A handles that with what is already on screen.</p>
+  <p><b>One thing to take from B:</b> when a single contact is archived from the row menu or the contact page, skip the confirm panel and show the green status banner the page already uses, with an Undo link ("Archived Walter Brandt. Undo"). Keep the confirm panel for bulk. That gives one-off archives the speed of B without building a toast.</p>
+  <table>
+    <tr><th></th><th>A · Tabs and confirm</th><th>B · Instant with undo</th><th>C · Cut mode</th></tr>
+    <tr><td>Per-row archive</td><td>Row "..." menu, contact page</td><td>Hover "Archive", swipe on phone, <kbd>E</kbd></td><td>Contact page only</td></tr>
+    <tr><td>Bulk trigger</td><td>"Archive (N)" in the selection bar</td><td>"Archive (N)" in the selection bar, or <kbd>E</kbd></td><td>"Trim list" mode, cuts panel</td></tr>
+    <tr><td>Safety step</td><td>Inline confirm panel</td><td>None; undo toast for 8 seconds</td><td>Modal that lists every name</td></tr>
+    <tr><td>Finding archived</td><td>Active / Archived switch by search</td><td>"Archived (N)" section under the list</td><td>Separate /dashboard/archived page</td></tr>
+    <tr><td>New components</td><td>Segmented switch, row menu</td><td>Toast, swipe row, tray, optimistic rollback</td><td>Mode, cuts panel, modal, bottom bar, new page</td></tr>
+    <tr><td>Relative build size</td><td>Small</td><td>Medium</td><td>Large</td></tr>
+  </table>
+  <p><b>Why not B.</b> It is the fastest to use, but it needs three things the app does not have: a toast, swipe rows on the phone, and optimistic removal with rollback in a table that is rendered from the server. The tray at the bottom of a 148-row list is also easy to never find. And an 8-second undo is thin cover for a 30-contact cut made in one keystroke.</p>
+  <p><b>Why not C.</b> It fits the "go through the list and decide" job best, and the review list of names is the safest confirm of the three. But Tina's list already exists, so the triage it helps with has already happened, and it is the most to build for something used once a year. If cutting turns into a yearly sit-down with the whole list, C's cuts panel can be added on top of A later, because both use the same selection.</p>
+  <p><b>Known weak spot in A to fix while building:</b> the phone toolbar wraps to three lines once "Archive (N)" joins it (see A2, phone). Moving "Send to all shown" behind the Sort menu on phones, or dropping it while a selection is active, brings it back to two.</p>
+</section>
+</div>
+
+<script>
+/* ---------- icons (lucide, inline) ---------- */
+const I = {
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+  restore: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  menu: '<path d="M4 12h16"/><path d="M4 18h16"/><path d="M4 6h16"/>',
+  right: '<path d="m9 18 6-6-6-6"/>', down: '<path d="m6 9 6 6 6-6"/>', left: '<path d="m15 18-6-6 6-6"/>',
+  scissors: '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
+};
+const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const MARK = '<svg viewBox="0 0 24 24" fill="none"><rect x="2.75" y="5" width="18.5" height="14" rx="2.25" stroke="currentColor" stroke-width="1.5"/><path d="m4 7 8 6 8-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="13" r="2.15" fill="currentColor"/><path d="m10.7 14.6-.55 3 1.85-.9 1.85.9-.55-3" fill="currentColor"/></svg>';
+
+/* ---------- data ---------- */
+const LABEL = { updated: "Updated", confirmed: "Confirmed", none: "Not sent", sent: "Sent", delivered: "Delivered", opened: "Opened", bounced: "Bounced", unconfirmed: "Unconfirmed" };
+const ROWS = [
+  { id: "teddy", name: "Teddy Lee & Lorna Qin", emails: ["teddy.lee@gmail.com", "lorna.qin@gmail.com"], street: "418 Hazel Ave", city: "Oakland", country: "United States", place: "Oakland, CA", status: "updated", updated: "Nov 28, 2026" },
+  { id: "marguerite", name: "Marguerite Okafor", emails: ["m.okafor@fastmail.com"], street: "22 Rue Lepic", city: "Paris", country: "France", place: "Paris, France", status: "opened", updated: "Nov 21, 2026" },
+  { id: "dan", name: "Dan & Priya Halvorsen", kids: "2 kids", emails: ["dan.halvorsen@hey.com"], street: "1907 Linden St", city: "Minneapolis", country: "United States", place: "Minneapolis, MN", status: "sent", updated: "Nov 19, 2026" },
+  { id: "ines", name: "Ines Castellanos", emails: [], street: "77 Olmo Ln", city: "Austin", country: "United States", place: "Austin, TX", status: "none", updated: "Oct 30, 2026" },
+  { id: "walter", name: "Walter Brandt", emails: ["walter@brandt-haus.de"], street: "Gneisenaustr. 41", city: "Berlin", country: "Germany", place: "Berlin, Germany", status: "delivered", updated: "Nov 19, 2026" },
+  { id: "sooah", name: "Soo-ah Kim & Jonas Weber", emails: ["sooah.kim@gmail.com"], street: "", city: "", country: "", place: "", status: "bounced", updated: "Nov 19, 2026" },
+  { id: "rosalind", name: "Rosalind Achterberg", emails: ["roz.achterberg@gmail.com"], street: "9 Wren Ct", city: "Portland", country: "United States", place: "Portland, OR", status: "confirmed", updated: "Dec 1, 2026" },
+  { id: "omar", name: "Omar & Leila Haddad", emails: ["omar.haddad@outlook.com"], street: "3310 Bayview Ave", city: "Toronto", country: "Canada", place: "Toronto, ON", status: "sent", updated: "Nov 19, 2026" },
+  { id: "gus", name: "Gus Pellegrino", emails: ["gus.p@gmail.com"], street: "58 Mott St", city: "New York", country: "United States", place: "New York, NY", status: "unconfirmed", updated: "Nov 24, 2026" },
+];
+const CUT = new Set(["marguerite", "ines", "walter", "gus"]);
+const CUTROWS = ROWS.filter((r) => CUT.has(r.id));
+const KEPT = ROWS.filter((r) => !CUT.has(r.id));
+const BEFORE = "<b>148 contacts</b> · 148 envelopes · 121 to email · 27 ask manually";
+const AFTER = "<b>144 contacts</b> · 144 envelopes · 118 to email · 26 ask manually";
+const dash = '<span class="dash">—</span>';
+const chip = (s) => `<span class="chip c-${s}">${LABEL[s]}</span>`;
+const nameCell = (r) => `<span class="nm">${r.name}</span>${r.kids ? ` <span class="muted">· ${r.kids}</span>` : ""}`;
+
+/* ---------- shared app pieces ---------- */
+const hdrD = () => `<header class="hdr"><nav><a class="wm">${MARK}Sealed <span class="beta">Beta</span></a><a class="nl">Contacts</a><a class="nl">Review <span class="cp">3</span></a><a class="nl">Agents</a><a class="nl">Settings</a><span class="b9" style="margin-left:auto">Sign out</span></nav></header>`;
+const hdrP = () => `<header class="hdr"><nav><a class="wm">${MARK}Sealed <span class="beta">Beta</span></a><span class="mbtn">${ic("menu")}<i></i></span></nav></header>`;
+const titleRow = (extra = "") => `<div class="trow"><h1>Your address book</h1><div class="bs">${extra}<span class="b9">Export CSV</span><span class="b9">Import CSV</span><span class="b9 pri">Add contact</span></div></div>`;
+const seg = (on, a, z) => `<span class="seg"><span class="${on === "active" ? "on" : ""}">Active <em>${a}</em></span><span class="${on === "archived" ? "on" : ""}">Archived <em>${z}</em></span></span>`;
+const search = (right = "", ph = "Search by name or partner…") => `<div class="srow"><span class="sin">${ph}</span><span class="b9">Search</span>${right}</div>`;
+const sum = (t) => `<section class="sum"><span>${t}</span><span class="ul">Show</span></section>`;
+const hints = (extra = "") => `<p class="hints"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Space</kbd> select</span><span><kbd>Enter</kbd> edit or save</span><span><kbd>Esc</kbd> cancel</span><span><kbd>O</kbd> open</span>${extra}<span>Double-click a row to edit it</span></p>`;
+
+/** Toolbar. `n` selected, `archive` adds the Archive button, `phone` drops Columns. */
+function toolbar({ n = 0, archive = true, phone = false, extra = "" } = {}) {
+  return `<div class="tb ${n ? "sel" : ""}">${n ? `<span class="n">${n} selected</span>` : ""}
+    <span class="b8 ${n ? "pri" : "dis"}">Request addresses${n ? ` (${n})` : ""}</span>
+    ${archive ? `<span class="b8 ${n ? "" : "dis"}">${ic("archive")}Archive${n ? ` (${n})` : ""}</span>` : ""}
+    <span class="b8">Send to all shown</span>${n ? '<span class="b8">Clear selection</span>' : ""}${extra}
+    <span class="sp"></span><span class="b8">Sort</span>${phone ? "" : '<span class="b8">Columns</span>'}</div>`;
+}
+
+const COLS = {
+  sel: { w: 36, h: '<input type="checkbox">' },
+  name: { w: 0, h: "Name", rz: 1 }, email: { w: 210, h: "Emails", rz: 1 }, street: { w: 150, h: "Street", rz: 1 },
+  city: { w: 110, h: "City", rz: 1 }, country: { w: 130, h: "Country", rz: 1 }, status: { w: 120, h: "Status" },
+  updated: { w: 110, h: "Updated" }, archived: { w: 130, h: "Archived" }, act: { w: 120, h: "" },
+};
+/**
+ * Desktop table. opts: cols, sel:Set, cls:{id:"h f cut back arch"}, act:(row)=>html,
+ * selHead (header checkbox html), after (html inside the card, under the rows).
+ */
+function table(rows, { cols = ["sel", "name", "email", "street", "city", "country", "status", "updated", "act"], sel = new Set(), cls = {}, act = () => "", selHead, after = "" } = {}) {
+  const head = cols.map((c) => `<th class="${COLS[c].rz ? "rz" : ""}" ${COLS[c].w ? `style="width:${COLS[c].w}px"` : ""}>${c === "sel" && selHead ? selHead : COLS[c].h}</th>`).join("");
+  const body = rows.map((r) => {
+    const cell = {
+      sel: `<td><input type="checkbox" ${sel.has(r.id) ? "checked" : ""}></td>`,
+      name: `<td>${nameCell(r)}</td>`,
+      email: r.emails.length > 1 ? `<td class="two"><span>${r.emails[0]}</span><span class="muted">${r.emails[1]}</span></td>` : `<td>${r.emails[0] ?? dash}</td>`,
+      street: `<td>${r.street || dash}</td>`, city: `<td>${r.city || dash}</td>`, country: `<td>${r.country || dash}</td>`,
+      status: `<td>${chip(r.status)}</td>`, updated: `<td>${r.updated}</td>`, archived: `<td>Dec 5, 2026</td>`,
+      act: `<td class="act">${act(r)}</td>`,
+    };
+    return `<tr class="${sel.has(r.id) ? "s" : ""} ${cls[r.id] ?? ""}">${cols.map((c) => cell[c]).join("")}</tr>`;
+  }).join("");
+  return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${after}</div>`;
+}
+/** Phone list. opts: sel, cls, right:(row)=>html replacing the status chip, swipe:id. */
+function plist(rows, { sel = new Set(), cls = {}, right, swipe, noCheck = false } = {}) {
+  return `<ul class="pl">${rows.map((r) => `<li class="${sel.has(r.id) ? "s" : ""} ${cls[r.id] ?? ""} ${swipe === r.id ? "sw" : ""}"><div class="in">${noCheck ? "" : `<input type="checkbox" ${sel.has(r.id) ? "checked" : ""}>`}<div class="bd"><span class="l1"><span>${nameCell(r)}</span><span>${right ? right(r) : chip(r.status)}</span></span>${r.emails.length ? `<span class="em">${r.emails.join(" · ")}</span>` : ""}<span class="plc">${r.place || "No address yet"}</span></div></div>${swipe === r.id ? `<div class="swa">${ic("archive")}Archive</div>` : ""}</li>`).join("")}</ul>`;
+}
+const elide = (n) => `<div class="elide">${n} more contacts (left out of this mock)</div>`;
+const D = (inner, overlay = "") => `<div class="frame d"><div class="app">${hdrD()}<main class="main">${inner}</main>${overlay}</div></div>`;
+const P = (inner, overlay = "", { top = true } = {}) => `<div class="frame p"><div class="app">${top ? hdrP() : ""}<main class="main ${top ? "" : "tight"}">${inner}</main>${overlay}</div></div>`;
+
+/* ---------- Option A: tabs + inline confirm ---------- */
+const aSearch = (on, a, z) => search(`<span style="margin-left:auto">${seg(on, a, z)}</span>`, on === "archived" ? "Search archived…" : undefined);
+const aSearchP = (on, a, z) => search("", on === "archived" ? "Search archived…" : undefined) + `<div style="margin-top:12px">${seg(on, a, z)}</div>`;
+const aMenu = `<span class="tx">Edit</span><span class="tx on">${ic("more")}</span><div class="menu" style="right:8px;top:32px"><div>Open</div><div>Edit</div><hr><div class="hl">${ic("archive")}Archive</div></div>`;
+const aConfirm = `<div class="panel"><p>Archive <strong>4 contacts</strong>? They leave your address book and its counts, and get no more address requests. Nothing is deleted. Restore them any time from Archived.</p><div class="acts"><span class="b8 pri">Archive 4 contacts</span><span class="b8">Cancel</span></div></div>`;
+const aErr = `<div class="alert"><span>Couldn't archive 4 contacts. Check your connection and try again.</span><span class="b8">Try again</span></div>`;
+const restoreBtn = () => `<span class="b7">${ic("restore")}Restore</span>`;
+const A = {
+  id: "A", title: "Tabs and a confirm step",
+  summary: `The quiet option. The selection bar gets one more button, "Archive (N)". Pressing it opens the same inline confirm panel the dashboard already uses for "Request addresses", so the two bulk actions behave alike. Each desktop row gets a small "..." menu beside Edit with Archive in it. Archived contacts live behind an Active / Archived switch next to the search box; the Archived side is the same table, read-only, with Restore per row and "Restore (N)" for a selection. Errors use the red alert the table already has.`,
+  good: ["Every moving part copies something already in the dashboard: confirm panel, red alert, selection bar. Least new code and least to learn.", "The switch shows the archived count at all times, so archived contacts are never out of sight.", "A confirm step before a bulk change suits a list someone else (Tina) decided.", "Archived view reuses search, sort and selection, so restoring 10 of 40 is easy."],
+  bad: ["The phone toolbar gets crowded: with a selection it wraps to three lines.", "Single archive on a phone needs the checkbox then the bar, or the contact page. No direct row action.", "A confirm for one contact is slower than it needs to be (the recommendation borrows undo from B for that case).", "The Archived tab hides the book summary and Add buttons, which is a small layout jump when switching."],
+  states: [
+    { t: "Empty archive", s: "Archived side of the switch, nothing archived yet",
+      d: D(titleRow() + aSearch("archived", 148, 0) + `<p class="empty">Nothing archived. To take people off this year's list, select them under Active and choose Archive. They stay here until you restore them.</p>`),
+      dn: ["The switch is always visible beside search, with both counts, even at zero.", "Clicking Active returns to the normal list. The switch state lives in the URL (<code>?view=archived</code>) so back and forward work.", "Summary card and toolbar are hidden on this side: there is nothing to count or send."],
+      p: P(titleRow() + aSearchP("archived", 148, 0) + `<p class="empty">Nothing archived. To take people off this year's list, select them under Active and choose Archive.</p>`),
+      pn: ["Switch sits on its own line under search, full thumb height.", "Same empty message, shortened."] },
+    { t: "Rows selected", s: "4 ticked, and the row menu open on another row",
+      d: D(titleRow() + aSearch("active", 148, 0) + sum(BEFORE) + toolbar({ n: 4 }) + table(ROWS, { sel: CUT, cls: { dan: "h" }, act: (r) => (r.id === "dan" ? aMenu : "") }) + hints()),
+      dn: ["Ticking a row (click or <kbd>Space</kbd>) is unchanged. \"Archive (4)\" appears enabled next to \"Request addresses (4)\"; with nothing ticked it is disabled, like its neighbour.", "Ines Castellanos has no email and is ticked: selection no longer requires an email.", "Hovering or focusing a row shows Edit and a \"...\" button. The menu holds Open, Edit, Archive. It is drawn here on Dan & Priya Halvorsen.", "Archive from the row menu acts on that row only and ignores the ticked rows."],
+      p: P(sum(BEFORE) + toolbar({ n: 4, phone: true }) + plist(ROWS.slice(0, 6), { sel: CUT }), "", { top: false }),
+      pn: ["Scrolled to the list. The toolbar wraps to three lines with a selection, which is this option's weak spot.", "No row menu on phones: rows are a link to the contact page, which has its own Archive button.", "Checkboxes stay 20px with the whole left edge as the tap target, as today."] },
+    { t: "Confirm", s: "after pressing Archive (4)",
+      d: D(titleRow() + aSearch("active", 148, 0) + sum(BEFORE) + toolbar({ n: 4 }) + aConfirm + table(ROWS.slice(0, 6), { sel: CUT }) ),
+      dn: ["The panel opens under the toolbar, in the same spot and style as \"Confirm address request\". Focus moves to \"Archive 4 contacts\".", "<kbd>Enter</kbd> confirms, <kbd>Esc</kbd> or Cancel closes it and keeps the selection.", "On confirm the 4 rows leave the table, the selection clears, the switch reads Active 144 / Archived 4, and a green status line says \"Archived 4 contacts.\"", "The table stays usable behind the panel (it is not a modal), so the ticks can still be changed and the count in the panel follows."],
+      p: P(toolbar({ n: 4, phone: true }) + aConfirm + plist(ROWS.slice(0, 4), { sel: CUT }), "", { top: false }),
+      pn: ["Same panel, full width. Pressing Archive scrolls it into view so it is never opened off-screen.", "Buttons are 32px high as elsewhere in the dashboard toolbar."] },
+    { t: "Archived view with restore", s: "Archived side, 2 of 4 ticked",
+      d: D(titleRow() + aSearch("archived", 144, 4) + `<div class="tb sel"><span class="n">2 selected</span><span class="b8 pri">${ic("restore")}Restore (2)</span><span class="b8">Clear selection</span><span class="sp"></span><span class="b8">Sort</span></div>` + table(CUTROWS, { cols: ["sel", "name", "email", "city", "country", "archived", "act"], sel: new Set(["ines", "walter"]), cls: { marguerite: "arch", ines: "arch", walter: "arch", gus: "arch" }, act: restoreBtn })),
+      dn: ["Same table, read-only: no Edit, no double-click editing. Names still link to the contact page, which shows an \"Archived\" note and a Restore button.", "Restore on a row is immediate, no confirm. The row leaves this list and the counts in the switch update.", "\"Restore (2)\" restores the ticked rows. An \"Archived\" date column replaces Status and Updated.", "Search on this side searches archived contacts only."],
+      p: P(aSearchP("archived", 144, 4) + `<div class="tb"><span class="b8 dis">${ic("restore")}Restore</span><span class="sp"></span><span class="b8">Sort</span></div>` + plist(CUTROWS, { right: restoreBtn }), "", { top: false }),
+      pn: ["Each row has its own Restore button where the status chip normally sits.", "Checkboxes and \"Restore (N)\" work as on desktop for restoring several."] },
+    { t: "Archive failed", s: "network error after confirming",
+      d: D(titleRow() + aSearch("active", 148, 0) + sum(BEFORE) + toolbar({ n: 4 }) + aErr + table(ROWS.slice(0, 6), { sel: CUT })),
+      dn: ["Nothing moves. The 4 rows stay in the list and stay ticked, and the counts do not change.", "The red alert replaces the confirm panel, in the style the table already uses for failed saves. \"Try again\" resends the same 4.", "The archive is one request for all ticked rows, all or nothing, so there is no half-archived state to explain."],
+      p: P(toolbar({ n: 4, phone: true }) + aErr + plist(ROWS.slice(0, 4), { sel: CUT }), "", { top: false }),
+      pn: ["Same alert, with \"Try again\" wrapping under the message.", "Selection is kept, so a retry is one tap once the connection is back."] },
+  ],
+};
+
+/* ---------- Option B: instant + undo toast + tray ---------- */
+const bHover = `<span class="tx">Edit</span><span class="tx on">Archive</span>`;
+const bHint = `<span class="new"><kbd>E</kbd> archive</span>`;
+const tray = (open) => `<div class="tray"><div class="th">${ic(open ? "down" : "right")}Archived (4)<span class="sp"></span>${open ? '<span class="ul" style="font-size:12px;font-weight:400">Restore all</span>' : ""}</div>${open ? CUTROWS.map((r) => `<div class="tr"><span class="nm">${r.name}</span><span class="w">${r.place}</span><span class="w">Archived Dec 5, 2026</span><span class="sp"></span>${restoreBtn()}</div>`).join("") : ""}</div>`;
+const toast = `<div class="toast"><span>Archived 4 contacts.</span><span class="b7">Undo</span><span class="bar"></span></div>`;
+const toastErr = `<div class="toast err"><span>Couldn't archive 4 contacts. They are back in your list.</span><span class="b7">Try again</span></div>`;
+const backCls = { marguerite: "back", ines: "back", walter: "back", gus: "back" };
+const B = {
+  id: "B", title: "Instant, with undo",
+  summary: `The fast option, modelled on archiving mail. Archive happens the moment you ask: no confirm. On desktop each row shows "Archive" beside Edit on hover and <kbd>E</kbd> archives the focused row or the whole selection; on a phone, swiping a row left reveals Archive. The rows disappear at once and a toast offers Undo for 8 seconds. Archived contacts collect in a collapsed "Archived (N)" section under the list, which expands in place to show them with Restore buttons. There is no separate archived view to navigate to.`,
+  good: ["Fewest taps of the three. Cutting one contact is one tap or one key.", "Keyboard flow is quick for a long list: <kbd>↓</kbd> <kbd>E</kbd> <kbd>↓</kbd> <kbd>↓</kbd> <kbd>E</kbd>.", "Phones get a real per-row action (swipe), which A and C lack.", "No mode and no second screen: the archive is part of the same page."],
+  bad: ["Needs a toast, swipe rows and optimistic removal with rollback. None of the three exists in the app today.", "The tray sits under 144 rows, so it is easy to never see. On a phone it is a long scroll away.", "An 8-second undo is the only guard on a bulk action. Miss it and recovery means finding the tray.", "The tray has no search or sort, so restoring one contact out of 60 archived means scanning.", "<kbd>E</kbd> as a one-key archive can be pressed by accident while the table has focus."],
+  states: [
+    { t: "Empty archive", s: "nothing archived; hover shows the row action",
+      d: D(titleRow() + search() + sum(BEFORE) + toolbar() + table(ROWS, { cls: { walter: "h" }, act: (r) => (r.id === "walter" ? bHover : "") }) + hints(bHint)),
+      dn: ["With nothing archived there is no Archived section at all. The page looks as it does today, plus the disabled Archive button.", "Hovering or focusing a row shows \"Archive\" beside \"Edit\" in the last column (drawn on Walter Brandt). One click archives that row.", "<kbd>E</kbd> archives the focused row. It is listed in the key hints under the table."],
+      p: P(sum(BEFORE) + toolbar({ phone: true }) + plist(ROWS.slice(0, 6), { swipe: "walter" }), "", { top: false }),
+      pn: ["Swiping a row left reveals Archive (drawn on Walter Brandt). Tapping it archives; swiping back or tapping elsewhere closes it.", "A full swipe past halfway archives without the second tap.", "Swipe has no screen-reader equivalent, so the checkbox plus toolbar route stays."] },
+    { t: "Rows selected", s: "4 ticked",
+      d: D(titleRow() + search() + sum(BEFORE) + toolbar({ n: 4 }) + table(ROWS, { sel: CUT, cls: { walter: "f" } }) + hints(bHint)),
+      dn: ["Same selection bar as today with \"Archive (4)\" added.", "With rows ticked, <kbd>E</kbd> archives the ticked rows, not the focused one. The focused row here is Walter Brandt (blue edge).", "No confirm follows. Pressing the button or the key goes straight to state 3."],
+      p: P(sum(BEFORE) + toolbar({ n: 4, phone: true }) + plist(ROWS.slice(0, 6), { sel: CUT }), "", { top: false }),
+      pn: ["Same wrap problem as A: three toolbar lines with a selection.", "Swipe still works on single rows while others are ticked, and archives only the swiped row."] },
+    { t: "Undo moment", s: "right after archiving 4",
+      d: D(titleRow() + search() + sum(AFTER) + toolbar() + table(KEPT, { after: elide(139) }) + tray(false) + `<div style="height:56px"></div>`, toast),
+      dn: ["The 4 rows are gone at once, before the server answers. Counts drop to 144 and the selection clears.", "The toast stays 8 seconds with a shrinking bar. Undo, or <kbd>⌘Z</kbd>, puts the rows back where they were. Hovering the toast pauses the timer.", "The \"Archived (4)\" section appears under the list for the first time. It is collapsed.", "Focus moves to the row after the last archived one, so <kbd>↓</kbd> <kbd>E</kbd> keeps going."],
+      p: P(sum(AFTER) + toolbar({ phone: true }) + plist(KEPT.slice(0, 5)), toast, { top: false }),
+      pn: ["Toast spans the width above the home indicator and does not cover the toolbar.", "The Archived section is at the very bottom of the list, out of view here."] },
+    { t: "Archived view with restore", s: "section expanded at the bottom of the list",
+      d: D(sum(AFTER) + toolbar() + table(KEPT.slice(2), { after: "", cols: ["sel", "name", "email", "street", "city", "country", "status", "updated", "act"] }).replace("<tbody>", `<tbody><tr><td colspan="9" style="padding:0;height:auto">${elide(139)}</td></tr>`) + tray(true)),
+      dn: ["Scrolled to the end of the list. Clicking the \"Archived (4)\" header opens it in place; the open state is remembered like the summary card's Hide.", "Rows are compact and read-only: name, place, archived date, Restore. Names link to the contact page.", "Restore moves that contact back into the list above at its sorted position. \"Restore all\" does the lot and shows the same undo toast.", "No checkboxes, search or sort inside the section."],
+      p: P(plist(KEPT.slice(3)) + tray(true), "", { top: false }),
+      pn: ["Bottom of the list on a phone. Reaching it means scrolling past every active contact.", "Each archived row shows the name and a Restore button; place and date are dropped for width."] },
+    { t: "Archive failed", s: "the request failed after the rows had already gone",
+      d: D(titleRow() + search() + sum(BEFORE) + toolbar({ n: 4 }) + table(ROWS, { sel: CUT, cls: backCls }) + hints(bHint) + `<div style="height:48px"></div>`, toastErr),
+      dn: ["Because the rows were removed before the server answered, a failure has to put them back. They return to their places, ticked again, with a brief amber wash so the eye catches the change.", "The toast turns red, does not time out, and offers \"Try again\". Counts go back to 148.", "This rollback is the costly part of B: the list changes twice in front of the user."],
+      p: P(sum(BEFORE) + toolbar({ n: 4, phone: true }) + plist(ROWS.slice(0, 5), { sel: CUT, cls: backCls }), toastErr, { top: false }),
+      pn: ["Same rollback. The red toast wraps to two lines.", "If the failed archive came from a swipe, only that row returns and nothing is ticked."] },
+  ],
+};
+
+/* ---------- Option C: cut mode + archived page ---------- */
+const cutBanner = (phone) => `<div class="tb sel cutb"><span class="n">${ic("scissors")}</span><span><strong>Trimming the list.</strong> Tick everyone who is off this year.${phone ? "" : " <kbd>Space</kbd> cut · <kbd>↑</kbd> <kbd>↓</kbd> move"}</span><span class="sp"></span><span class="b8">Done</span></div>`;
+const cutChip = (r) => (CUT.has(r.id) ? '<span class="chip c-cut">Cut</span>' : chip(r.status));
+const cutCls = { marguerite: "cut", ines: "cut", walter: "cut", gus: "cut" };
+const cutsPanel = `<aside class="cuts"><h2>Cutting 4</h2><p class="muted" style="margin:2px 0 0;font-size:12px">144 staying on the list</p><ul>${CUTROWS.map((r) => `<li><span>${r.name}<small>${r.place}</small></span>${ic("x")}</li>`).join("")}</ul><span class="b8 pri" style="width:100%;justify-content:center">${ic("archive")}Archive 4 contacts</span></aside>`;
+const cutBar = `<div class="cutbar"><span><strong>Cutting 4</strong><small>144 staying</small></span><span class="b9 pri">Review cuts</span></div>`;
+const cDialog = (err) => `<div class="scrim"></div><div class="dlg"><h2>Archive 4 contacts?</h2>${err ? `<div class="alert"><span>Couldn't archive. Check your connection and try again. Your cuts are still marked.</span></div>` : `<p>They come off the list and its counts. Nothing is deleted; restore them any time from Archived.</p>`}<ul>${CUTROWS.map((r) => `<li><span>${r.name}</span><span>${r.place}</span></li>`).join("")}</ul><div class="acts"><span class="b9 pri">${err ? "Try again" : "Archive 4 contacts"}</span><span class="b9">Keep editing</span></div></div>`;
+const cCutDesk = (overlay = "") => D(titleRow() + search() + cutBanner(false) + `<div class="two-pane"><div>${cutTableWithChips()}</div>${cutsPanel}</div>`, overlay);
+function cutTableWithChips() {
+  const head = `<th style="width:44px">Cut</th><th class="rz">Name</th><th class="rz" style="width:210px">Emails</th><th class="rz" style="width:130px">City</th><th style="width:120px">Status</th>`;
+  const body = ROWS.map((r) => `<tr class="${CUT.has(r.id) ? "s cut" : ""}"><td><input type="checkbox" ${CUT.has(r.id) ? "checked" : ""}></td><td>${nameCell(r)}</td>${r.emails.length > 1 ? `<td class="two"><span>${r.emails[0]}</span><span class="muted">${r.emails[1]}</span></td>` : `<td>${r.emails[0] ?? dash}</td>`}<td>${r.city || dash}</td><td>${cutChip(r)}</td></tr>`).join("");
+  return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+const cCutPhone = (overlay = "") => P(cutBanner(true) + plist(ROWS.slice(0, 7), { sel: CUT, cls: cutCls, right: cutChip }), overlay || cutBar, { top: false });
+const archHead = (n) => `<a class="back-l">${ic("left")}Contacts</a><div class="trow"><h1>Archived</h1></div><p class="muted" style="margin:6px 0 0;max-width:560px">${n ? `${n} contacts. They are off your list, out of its counts, and get no address requests.` : "Contacts you archive are kept here, off your list and out of its counts."}</p>`;
+const C = {
+  id: "C", title: "Cut mode",
+  summary: `The purpose-built option. A "Trim list" button in the toolbar turns the contact list into a keep-or-cut pass. It is the same row selection underneath (same checkboxes, same <kbd>Space</kbd>), but the page is rearranged for the job: sending buttons step aside, ticked rows are struck through and tagged "Cut", and a running "Cutting N" panel lists every name with its own remove button. Archiving goes through a dialog that lists who is being cut. Archived contacts get their own page, /dashboard/archived, linked from an "Archived (N)" button beside Export CSV.`,
+  good: ["Matches the job of working through a list of cuts: you see the pile building and can take a name back out.", "Safest confirm of the three: the dialog names every household before anything moves.", "Sending and editing are out of the way while trimming, so no stray \"Request addresses\".", "A full page for archived contacts has room for search, sort and bulk restore, and keeps the main list clean.", "The phone gets a fixed bottom bar instead of a wrapping toolbar."],
+  bad: ["Most to build: a mode, the cuts panel, a modal, a bottom bar and a new page.", "A mode is one more thing to understand and to get stuck in. \"Why can't I edit?\" is a likely moment.", "Heavy for the everyday case of archiving one contact, which is left to the contact page.", "The archived page is a click away from the list and easy to forget. The button is hidden when nothing is archived.", "The narrower table in the mode hides Street, Country and Updated."],
+  states: [
+    { t: "Empty archive", s: "/dashboard/archived with nothing in it",
+      d: D(archHead(0) + `<p class="empty">Nothing archived. To take people off this year's list, go to Contacts and choose Trim list.</p>`),
+      dn: ["A page of its own under Contacts in the URL, not a fifth item in the top nav. \"Contacts\" at the top goes back.", "The \"Archived (N)\" button on the dashboard only shows when N is above zero, so this empty page is mostly seen after restoring the last contact.", "\"Trim list\" in the message is a link that opens the dashboard already in cut mode."],
+      p: P(archHead(0) + `<p class="empty">Nothing archived. To take people off this year's list, go to Contacts and choose Trim list.</p>`),
+      pn: ["Same page. On phones the dashboard link to it lives in the title-row buttons, which already wrap under the heading."] },
+    { t: "Rows selected", s: "cut mode with 4 marked",
+      d: cCutDesk(),
+      dn: ["Entered with a \"Trim list\" button that sits in the normal toolbar after \"Send to all shown\". Rows already ticked come along as cuts.", "The toolbar is replaced by the mode banner. Summary card, sending buttons and inline editing are hidden until Done.", "Ticking a row (click or <kbd>Space</kbd>) strikes the name, swaps its status chip for \"Cut\" and adds it to the panel on the right. The x in the panel unticks it.", "Search still works in the mode and keeps the ticks, so the flow is: search a name from Tina's list, <kbd>Space</kbd>, next name.", "Done leaves the mode and keeps the ticks as an ordinary selection. <kbd>Esc</kbd> does the same."],
+      p: cCutPhone(),
+      pn: ["Scrolled to the list. A fixed bar at the bottom carries the tally and \"Review cuts\"; there is no side panel.", "Cut rows are struck through with a \"Cut\" chip in place of the status.", "In the mode, tapping anywhere on a row ticks it instead of opening the contact, so the tap target is the full row."] },
+    { t: "Confirm", s: "after Archive 4 contacts (desktop) or Review cuts (phone)",
+      d: cCutDesk(cDialog(false)),
+      dn: ["A modal dialog over a dimmed page. It lists every household being cut with its place.", "Focus starts on \"Archive 4 contacts\". <kbd>Esc</kbd> or \"Keep editing\" closes it with the cuts still marked.", "On confirm: the dialog closes, cut mode ends, the 4 rows leave the list, and a green status line reads \"Archived 4 contacts.\" with a link to the archived page."],
+      p: cCutPhone(cDialog(false)),
+      pn: ["A bottom sheet in place of the centred dialog. With many cuts the name list scrolls inside the sheet and the buttons stay pinned.", "Dragging the sheet down, or tapping the dimmed area, is the same as \"Keep editing\"."] },
+    { t: "Archived view with restore", s: "/dashboard/archived, 2 of 4 ticked",
+      d: D(archHead(4) + search("", "Search archived…") + `<div class="tb sel"><span class="n">2 selected</span><span class="b8 pri">${ic("restore")}Restore (2)</span><span class="b8">Clear selection</span><span class="sp"></span><span class="b8">Sort</span></div>` + table(CUTROWS, { cols: ["sel", "name", "email", "city", "country", "archived", "act"], sel: new Set(["ines", "walter"]), cls: { marguerite: "arch", ines: "arch", walter: "arch", gus: "arch" }, act: restoreBtn })),
+      dn: ["Reached from \"Archived (4)\" beside Export CSV on the dashboard, and from the link in the green status line after archiving.", "Own search, sort and selection. Restore on a row is immediate; \"Restore (2)\" restores the ticked rows.", "Read-only table. Names link to the contact page, which shows a Restore button.", "Restoring the last contact leaves the empty state from state 1."],
+      p: P(archHead(4) + search("", "Search archived…") + plist(CUTROWS, { right: restoreBtn }), "", { top: true }),
+      pn: ["A Restore button on each row. Checkboxes allow restoring several from a \"Restore (N)\" bar that appears once one is ticked."] },
+    { t: "Archive failed", s: "network error inside the dialog",
+      d: cCutDesk(cDialog(true)),
+      dn: ["The dialog stays open. A red alert replaces the explainer line and the primary button becomes \"Try again\".", "Nothing has moved: the list of names, the ticks and cut mode are all intact behind it.", "\"Keep editing\" closes the dialog and returns to cut mode with the 4 still marked."],
+      p: cCutPhone(cDialog(true)),
+      pn: ["Same alert inside the bottom sheet. The sheet cannot be dismissed by a stray tap while the error is showing; only the two buttons close it."] },
+  ],
+};
+
+/* ---------- render ---------- */
+const li = (a) => a.map((x) => `<li>${x}</li>`).join("");
+document.getElementById("options").innerHTML = [A, B, C].map((o) => `
+<section class="opt" id="${o.id}">
+  <div class="opt-head"><h2><span>${o.id}</span>${o.title}</h2><p>${o.summary}</p></div>
+  <div class="procon"><div class="good"><h3>Good at</h3><ul>${li(o.good)}</ul></div><div class="bad"><h3>Bad at</h3><ul>${li(o.bad)}</ul></div></div>
+  ${o.states.map((s, i) => `
+  <div class="state" id="${o.id}-${i + 1}"><h3>${o.id}${i + 1} · ${s.t}<small>${s.s}</small></h3>
+    <div class="frames">
+      <div class="col"><div class="cap">Desktop · 1200</div>${s.d}<ul class="notes">${li(s.dn)}</ul></div>
+      <div class="col"><div class="cap">Phone · 390</div>${s.p}<ul class="notes">${li(s.pn)}</ul></div>
+    </div>
+  </div>`).join("")}
+</section>`).join("");
+
+/* Frames are drawn at true size (1200 and 390). On a narrower window they scale down together. */
+function fit() {
+  const scale = Math.min(1, (document.documentElement.clientWidth - 48) / 1622);
+  document.querySelectorAll(".frames").forEach((f) => { f.style.zoom = scale; });
+  document.getElementById("scale-note").textContent = scale < 1 ? `Frames are shown at ${Math.round(scale * 100)}% to fit this window. Widen it past 1670px to see them at true size.` : "Frames are shown at true size.";
+}
+fit(); addEventListener("resize", fit);
+</script>
+</body>
+</html>
