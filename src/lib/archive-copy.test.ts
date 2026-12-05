@@ -19,6 +19,12 @@ describe("archive copy", () => {
     );
   });
 
+  it("says how many went through before a later batch failed", () => {
+    expect(archiveFailedText({ verb: "archive", label: "1 contact", done: 1000 })).toBe(
+      "Couldn't archive 1 contact. Check your connection and try again. 1000 contacts were archived before that.",
+    );
+  });
+
   it("confirms what was done", () => {
     expect(archiveDoneText({ verb: "archive", label: "Walter Brandt" })).toBe("Archived Walter Brandt.");
     expect(archiveDoneText({ verb: "restore", label: "2 contacts" })).toBe("Restored 2 contacts.");

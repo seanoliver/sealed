@@ -31,7 +31,7 @@ import {
   createContactAs,
   DETAIL_FIELDS,
   type DetailField,
-  DUPLICATE_EMAIL,
+  duplicateEmailAfterRollback,
   GENERIC_ERROR,
   parseDetails,
   type ParsedDetails,
@@ -48,6 +48,8 @@ import {
 
 export type ContactFormState = {
   error?: string;
+  /** Set when an archived contact holds the email: where the owner can find and restore it. */
+  archivedHref?: string;
   saved?: boolean;
   /**
    * Submitted values, echoed back on error. React 19 resets uncontrolled
@@ -61,7 +63,7 @@ export type ContactFormState = {
 
 export type DeleteContactState = { error?: string };
 
-export type PatchContactResult = { error?: string };
+export type PatchContactResult = { error?: string; archivedHref?: string };
 
 export type ArchiveContactsResult = { error?: string; changed?: number };
 
@@ -172,7 +174,7 @@ export async function createContact(
     { source: "owner" },
     { id: readSaveToken(formData) },
   );
-  if (!created.ok) return { error: created.error, ...echo };
+  if (!created.ok) return { error: created.error, archivedHref: created.archivedHref, ...echo };
   const inserted = created.value;
 
   revalidatePath("/dashboard");
@@ -259,7 +261,7 @@ export async function updateContact(
           after: diff.after,
         });
         if (conflict) {
-          invalid = { error: conflict, ...echo };
+          invalid = { ...conflict, ...echo };
           return existing;
         }
         if (ownRetry) await releaseSaveToken(tx, id, book.id);
@@ -272,7 +274,8 @@ export async function updateContact(
     });
   } catch (err) {
     if (isUniqueViolation(err, "contacts_book_email_unique")) {
-      return { error: DUPLICATE_EMAIL, ...echo };
+      const conflict = await duplicateEmailAfterRollback(claims, echo.values.email.trim(), { contactId: id });
+      return { ...conflict, ...echo };
     }
     logDbError("[ct] [updateContact] update failed", err);
     return { error: GENERIC_ERROR, ...echo };
@@ -319,7 +322,7 @@ export async function patchContact(
   if (!fields.success) return { error: "Invalid input" };
 
   const result = await patchContactAs(claims, id, fields.data, { source: "owner" });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return { error: result.error, archivedHref: result.archivedHref };
 
   revalidatePath("/dashboard");
   revalidatePath(`/dashboard/contacts/${id}`);

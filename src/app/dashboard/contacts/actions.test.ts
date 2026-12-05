@@ -15,7 +15,13 @@ import {
   unarchiveContacts,
   updateContact,
 } from "./actions";
-import { CHANGED_SINCE_ADDED, DUPLICATE_EMAIL, GENERIC_ERROR, patchContactAs } from "./write";
+import {
+  ARCHIVED_DUPLICATE_EMAIL,
+  CHANGED_SINCE_ADDED,
+  DUPLICATE_EMAIL,
+  GENERIC_ERROR,
+  patchContactAs,
+} from "./write";
 
 vi.mock("@/lib/auth", () => ({ requireUser: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -188,6 +194,47 @@ describe("owner edits of the partner's email", () => {
       });
       const rows = await dbAdmin.select().from(contacts).where(eq(contacts.email, "new@ce.test"));
       expect(rows).toEqual([]);
+    });
+
+    describe("when the contact holding the email is archived", () => {
+      const archivedHref = "/dashboard?view=archived&q=Cal%20Ortiz";
+
+      beforeEach(async () => {
+        await dbAdmin.execute(sql`update public.contacts set archived_at = now() where id = ${OTHER}`);
+      });
+
+      it("says so on a new contact and links to the archived one", async () => {
+        const form = await editForm({ email: "CAL@ce.test" });
+        form.delete("id");
+        form.delete("version");
+        await expect(createContact({}, form)).resolves.toMatchObject({
+          error: ARCHIVED_DUPLICATE_EMAIL,
+          archivedHref,
+        });
+      });
+
+      it("says so on an edit, from the sheet and from the form", async () => {
+        await expect(patchContact(C, { values: { email: "cal@ce.test" } })).resolves.toEqual({
+          error: ARCHIVED_DUPLICATE_EMAIL,
+          archivedHref,
+        });
+        await expect(
+          updateContact({}, await editForm({ personal_email: "cal@home.test" })),
+        ).resolves.toMatchObject({
+          error: `${ARCHIVED_DUPLICATE_EMAIL} (personal email).`,
+          archivedHref,
+        });
+        expect(await stored()).toMatchObject({ email: "ana@ce.test", personalEmail: null });
+      });
+
+      it("keeps the plain wording when an active contact holds it too", async () => {
+        await dbAdmin.execute(sql`
+          insert into public.contacts (book_id, full_name, personal_email)
+          values (${B}, 'Active Cal', 'cal@ce.test')`);
+        const result = await patchContact(C, { values: { personal_email: "cal@ce.test" } });
+        expect(result.error).toContain(DUPLICATE_EMAIL);
+        expect(result.archivedHref).toBeUndefined();
+      });
     });
 
     it("refuses a duplicate from the contact form too", async () => {

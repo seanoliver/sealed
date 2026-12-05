@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNotNull, or, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { withRls } from "@/lib/db";
@@ -15,9 +15,9 @@ const importSchema = z
   .array(contactSchema.extend({ country: z.string().trim().min(1).max(120).optional() }))
   .max(1000);
 
-export type ImportResult =
-  | { imported: number; skipped: number }
-  | { error: string };
+/** `archivedMatches` rows share an email with an archived contact; they are not in `skipped`. */
+export type ImportCounts = { imported: number; skipped: number; archivedMatches: number };
+export type ImportResult = ImportCounts | { error: string };
 
 export async function importContacts(rows: unknown): Promise<ImportResult> {
   const claims = await requireUser();
@@ -26,12 +26,12 @@ export async function importContacts(rows: unknown): Promise<ImportResult> {
   // crossed the network — re-validate every row and the cap server-side.
   const parsed = importSchema.safeParse(rows);
   if (!parsed.success) return { error: "Invalid import data." };
-  if (parsed.data.length === 0) return { imported: 0, skipped: 0 };
+  if (parsed.data.length === 0) return { imported: 0, skipped: 0, archivedMatches: 0 };
   const checked = parsed.data.map((row) => checkAddress(row));
   if (checked.some((row) => !row.ok)) return { error: "Invalid import data." };
   const valid = checked.flatMap((row) => (row.ok ? [row.data] : []));
 
-  let result: { imported: number; skipped: number } | undefined;
+  let result: ImportCounts | undefined;
   try {
     result = await withRls(claims, async (tx) => {
       // Resolve the book inside the RLS tx — never trust a client bookId.
@@ -42,22 +42,32 @@ export async function importContacts(rows: unknown): Promise<ImportResult> {
         .limit(1);
       if (!book) return undefined;
 
-      const personal = await tx
-        .select({ personalEmail: contacts.personalEmail, partner: contacts.partnerPersonalEmail })
+      const held = await tx
+        .select({
+          email: contacts.email,
+          personalEmail: contacts.personalEmail,
+          partner: contacts.partnerPersonalEmail,
+          archived: sql<boolean>`${contacts.archivedAt} is not null`,
+        })
         .from(contacts)
-        .where(
-          and(
-            eq(contacts.bookId, book.id),
-            or(isNotNull(contacts.personalEmail), isNotNull(contacts.partnerPersonalEmail)),
-          ),
-        );
-      const known = new Set(
-        personal
-          .flatMap((row) => [row.personalEmail, row.partner])
-          .flatMap((address) => (address ? [address.toLowerCase()] : [])),
-      );
-      const fresh = valid.filter((d) => !d.email || !known.has(d.email.toLowerCase()));
-      if (fresh.length === 0) return { imported: 0, skipped: parsed.data.length };
+        .where(eq(contacts.bookId, book.id));
+      // An address an active contact also holds counts as theirs, not as an archived match.
+      const archivedByAddress = new Map<string, boolean>();
+      for (const row of held) {
+        for (const address of [row.email, row.personalEmail, row.partner]) {
+          if (!address) continue;
+          const key = address.toLowerCase();
+          archivedByAddress.set(key, row.archived && (archivedByAddress.get(key) ?? true));
+        }
+      }
+      const holder = (d: (typeof valid)[number]) =>
+        d.email ? archivedByAddress.get(d.email.toLowerCase()) : undefined;
+      // Never auto-restored: the owner archived them on purpose, so they decide.
+      const archivedMatches = valid.filter((d) => holder(d) === true).length;
+      const fresh = valid.filter((d) => holder(d) === undefined);
+      if (fresh.length === 0) {
+        return { imported: 0, skipped: parsed.data.length - archivedMatches, archivedMatches };
+      }
 
       const inserted = await tx
         .insert(contacts)
@@ -84,7 +94,8 @@ export async function importContacts(rows: unknown): Promise<ImportResult> {
 
       return {
         imported: inserted.length,
-        skipped: parsed.data.length - inserted.length,
+        skipped: parsed.data.length - inserted.length - archivedMatches,
+        archivedMatches,
       };
     });
   } catch (err) {

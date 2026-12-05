@@ -164,7 +164,7 @@ export function ArchivedContactsTable({
       const run = await runArchive(unarchiveContacts, ids, { verb: "restore", label });
       setRestoring(false);
       if (!run.ok) {
-        setFailure({ message: run.message, ids, label });
+        setFailure({ message: run.message, ids: run.remaining, label: run.label });
         return;
       }
       table.resetRowSelection(true);

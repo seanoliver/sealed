@@ -10,8 +10,10 @@ import {
   useState,
   useTransition,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import Link from "next/link";
+import { ArchivedContactLink } from "@/components/contact-form";
 import { useRouter } from "next/navigation";
 import { Menu } from "@base-ui/react/menu";
 import { Archive, Ellipsis } from "lucide-react";
@@ -400,7 +402,7 @@ const SEND_PENDING = "Still sending address requests. Try again when they finish
  */
 type ConfirmState = SendPlan & { mode: "selected" | "shown" | "attention" };
 
-type EditState = { id: string; error?: string; stalled?: boolean };
+type EditState = { id: string; error?: string; archivedHref?: string; stalled?: boolean };
 
 type SavedOverlay = {
   id: string;
@@ -423,10 +425,12 @@ export function ContactsTable({
   book,
   searching,
   duplicatePairs = [],
+  empty,
 }: {
   rows: SheetRow[];
   book: BookCounts;
   searching: boolean;
+  empty: ReactNode;
   duplicatePairs?: readonly (readonly [string, string])[];
 }) {
   // The ids are captured when the filter turns on, so a row being fixed stays
@@ -615,14 +619,13 @@ export function ContactsTable({
     }, SAVE_STALL_MS);
     void (async () => {
       let error: string | undefined;
+      let archivedHref: string | undefined;
       try {
-        error = (
-          await patchContact(row.id, {
-            values: patch,
-            household: names ? householdPatchInput(names) : undefined,
-            namesBase: names && household ? household.base : undefined,
-          })
-        ).error;
+        ({ error, archivedHref } = await patchContact(row.id, {
+          values: patch,
+          household: names ? householdPatchInput(names) : undefined,
+          namesBase: names && household ? household.base : undefined,
+        }));
       } catch {
         error = SAVE_FAILED;
       }
@@ -631,7 +634,7 @@ export function ContactsTable({
       setIsSaving(false);
       const stillEditing = editingIdRef.current === row.id;
       if (error && stillEditing) {
-        setEditState({ id: row.id, error });
+        setEditState({ id: row.id, error, archivedHref });
       } else if (error) {
         setNotice(
           `Your change to ${row.original.names.fullName} wasn't saved. ${error}`,
@@ -723,7 +726,7 @@ export function ContactsTable({
       setArchiving(false);
       setArchiveConfirmOpen(false);
       if (!run.ok) {
-        setArchiveFailure({ ...change, message: run.message });
+        setArchiveFailure({ ...change, ids: run.remaining, label: run.label, message: run.message });
         return;
       }
       if (change.verb === "archive") {
@@ -796,12 +799,7 @@ export function ContactsTable({
     .getAllLeafColumns()
     .filter((column) => column.getCanHide());
 
-  return (
-    <ShowPinyin value={pinyin.show}>
-    <div>
-      {banner}
-
-      {archiveDone ? (
+  const archiveDoneBanner = archiveDone ? (
         <div
           role="status"
           className="mt-4 flex flex-wrap items-center gap-x-1 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200"
@@ -818,7 +816,32 @@ export function ContactsTable({
             </button>
           ) : null}
         </div>
-      ) : null}
+  ) : null;
+  const archiveFailedAlert = archiveFailure ? (
+    <ArchiveFailedAlert
+      message={archiveFailure.message}
+      busy={archiving}
+      onRetry={() => changeArchive(archiveFailure)}
+    />
+  ) : null;
+
+  // Still mounted with no rows, so "Archived X. Undo" outlives the last row.
+  if (allRows.length === 0) {
+    return (
+      <div>
+        {archiveDoneBanner}
+        {archiveFailedAlert}
+        {empty}
+      </div>
+    );
+  }
+
+  return (
+    <ShowPinyin value={pinyin.show}>
+    <div>
+      {banner}
+
+      {archiveDoneBanner}
 
       <BookSummary
         book={book}
@@ -1155,13 +1178,7 @@ export function ContactsTable({
         </div>
       ) : null}
 
-      {archiveFailure ? (
-        <ArchiveFailedAlert
-          message={archiveFailure.message}
-          busy={archiving}
-          onRetry={() => changeArchive(archiveFailure)}
-        />
-      ) : null}
+      {archiveFailedAlert}
 
       {(editing?.error ?? notice) ? (
         <p
@@ -1169,6 +1186,9 @@ export function ContactsTable({
           className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
         >
           {editing?.error ?? notice}
+          {editing?.error && editing.archivedHref ? (
+            <ArchivedContactLink href={editing.archivedHref} />
+          ) : null}
         </p>
       ) : null}
 

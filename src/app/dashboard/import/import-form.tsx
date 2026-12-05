@@ -26,7 +26,7 @@ type Preview = {
   nameMatches: number[];
 };
 
-type Done = { imported: number; skipped: number };
+type Done = { imported: number; skipped: number; archivedMatches: number };
 
 /**
  * First row wins for each email (compared case-insensitively — the email
@@ -133,6 +133,7 @@ export function ImportForm({
         // Server skips = emails already in the book; add the in-file
         // duplicates removed before sending so the tally covers the file.
         skipped: result.skipped + duplicates + left,
+        archivedMatches: result.archivedMatches,
       });
     });
   }
@@ -174,6 +175,17 @@ export function ImportForm({
           Imported {done.imported}{" "}
           {done.imported === 1 ? "contact" : "contacts"}, skipped {done.skipped}
           .{" "}
+          {done.archivedMatches > 0 ? (
+            <>
+              {done.archivedMatches}{" "}
+              {done.archivedMatches === 1 ? "row matches an archived contact" : "rows match archived contacts"}{" "}
+              and {done.archivedMatches === 1 ? "was" : "were"} not imported.{" "}
+              <Link href="/dashboard?view=archived" className="underline underline-offset-2">
+                See archived contacts
+              </Link>{" "}
+              to restore them.{" "}
+            </>
+          ) : null}
           <Link href="/dashboard" className="underline underline-offset-2">
             Back to contacts
           </Link>

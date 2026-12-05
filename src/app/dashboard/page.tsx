@@ -154,53 +154,53 @@ export default async function DashboardPage({
       <ContactsListMemory query={query} view={view} />
       <SearchRow query={query} view={view} counts={viewCounts} />
 
-      {rows.length === 0 ? (
-        query ? (
-          <p className={emptyClasses}>
-            No contacts match &ldquo;{query}&rdquo;.{" "}
-            <Link
-              href="/dashboard"
-              className={emptyLinkClasses}
-            >
-              Clear search
-            </Link>
-          </p>
-        ) : viewCounts.archived > 0 ? (
-          <p className={emptyClasses}>
-            Everyone in your address book is archived.{" "}
-            <Link href="/dashboard?view=archived" className={emptyLinkClasses}>
-              See archived contacts
-            </Link>
-          </p>
-        ) : (
-          <p className={emptyClasses}>
-            No contacts yet —{" "}
-            <Link
-              href="/dashboard/import"
-              className="underline underline-offset-2 hover:text-foreground/80 "
-            >
-              import a CSV
-            </Link>{" "}
-            or{" "}
-            <Link
-              href="/dashboard/contacts/new"
-              className="underline underline-offset-2 hover:text-foreground/80 "
-            >
-              add your first contact
-            </Link>
-            .
-          </p>
-        )
-      ) : (
-        // Remount per search, or an open "Send to all shown" keeps the old rows.
-        <ContactsTable
-          key={query}
-          rows={rows}
-          book={counts}
-          searching={query !== ""}
-          duplicatePairs={duplicates.map(({ first, second }) => [first.id, second.id] as const)}
-        />
-      )}
+      {/* Rendered when empty too, so "Archived X. Undo" stays after the last row goes. */}
+      {/* Remount per search, or an open "Send to all shown" keeps the old rows. */}
+      <ContactsTable
+        key={query}
+        rows={rows}
+        book={counts}
+        searching={query !== ""}
+        duplicatePairs={duplicates.map(({ first, second }) => [first.id, second.id] as const)}
+        empty={
+          query ? (
+            <p className={emptyClasses}>
+              No contacts match &ldquo;{query}&rdquo;.{" "}
+              <Link
+                href="/dashboard"
+                className={emptyLinkClasses}
+              >
+                Clear search
+              </Link>
+            </p>
+          ) : viewCounts.archived > 0 ? (
+            <p className={emptyClasses}>
+              Everyone in your address book is archived.{" "}
+              <Link href="/dashboard?view=archived" className={emptyLinkClasses}>
+                See archived contacts
+              </Link>
+            </p>
+          ) : (
+            <p className={emptyClasses}>
+              No contacts yet —{" "}
+              <Link
+                href="/dashboard/import"
+                className="underline underline-offset-2 hover:text-foreground/80 "
+              >
+                import a CSV
+              </Link>{" "}
+              or{" "}
+              <Link
+                href="/dashboard/contacts/new"
+                className="underline underline-offset-2 hover:text-foreground/80 "
+              >
+                add your first contact
+              </Link>
+              .
+            </p>
+          )
+        }
+      />
     </main>
   );
 }

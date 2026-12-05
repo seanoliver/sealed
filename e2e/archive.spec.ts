@@ -210,3 +210,18 @@ test("the contact page archives and restores", async () => {
   await expect(page.getByRole("button", { name: "Archive contact" })).toBeVisible();
   expect(await isContactArchived(ids.teddy)).toBe(false);
 });
+
+test("archiving the only search result keeps the Undo banner, and Undo restores it", async () => {
+  await setContactArchived(ids.rosalind, false);
+  await openDashboard("/dashboard?q=Rosalind");
+  await expect(table().locator("tbody tr")).toHaveCount(1);
+  await archiveFromRowMenu("Rosalind Achterberg");
+  await expect(page.getByText("No contacts match")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Archived Rosalind Achterberg.Undo");
+  expect(await isContactArchived(ids.rosalind)).toBe(true);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(bodyRow("Rosalind Achterberg")).toHaveCount(1);
+  await expect(page.getByRole("status")).toHaveText("Restored Rosalind Achterberg.");
+  expect(await isContactArchived(ids.rosalind)).toBe(false);
+});

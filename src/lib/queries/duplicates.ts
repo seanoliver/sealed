@@ -107,7 +107,8 @@ export async function loadDuplicateReview(
     detectedPairs(claims),
     withRls(claims, async (tx) => {
       const book = await ownBook(tx, claims.sub);
-      return book ? tx.select().from(contacts).where(activeIn(book.id)) : [];
+      // Archived rows too: a reply can match one by name, and applying it restores them.
+      return book ? tx.select().from(contacts).where(eq(contacts.bookId, book.id)) : [];
     }),
   ]);
   const byId = new Map(rows.map((row) => [row.id, row]));

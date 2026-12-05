@@ -323,7 +323,9 @@ export const GENERIC_ERROR = "Something went wrong. Please try again.";
 export const CHANGED_SINCE_ADDED =
   "This contact was added, then changed somewhere else. Open it from your contacts list to check it.";
 
-export type WriteResult<T> = { ok: true; value: T } | { ok: false; error: string };
+export type WriteResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: string; archivedHref?: string };
 
 /** Where invites go, so an agent's change to any of these waits for the owner. */
 export const EMAIL_FIELDS = [
@@ -336,13 +338,30 @@ export type EmailField = (typeof EMAIL_FIELDS)[number];
 export type EmailChange = Partial<Record<EmailField, [string | null, string | null]>>;
 export const EMAIL_REQUEST_TTL_DAYS = 7;
 
+export const ARCHIVED_DUPLICATE_EMAIL = "An archived contact already has this email";
+
+export type EmailHolder = { archived: boolean; name: string };
+export type EmailConflict = { error: string; archivedHref?: string };
+
+/** The dashboard search matches names, not emails, so the link carries the holder's name. */
+export function duplicateEmailConflict(
+  holder: EmailHolder | undefined,
+  { suffix = "" }: { suffix?: string } = {},
+): EmailConflict {
+  if (!holder?.archived) return { error: `${DUPLICATE_EMAIL}${suffix}` };
+  return {
+    error: `${ARCHIVED_DUPLICATE_EMAIL}${suffix}`,
+    archivedHref: `/dashboard?view=archived&q=${encodeURIComponent(holder.name)}`,
+  };
+}
+
 /** Owner and agent writes only: a recipient's reply must never learn this. */
-export async function emailTaken(
+export async function emailHolder(
   tx: RlsTx,
   { bookId, address, contactId }: { bookId: string; address: string; contactId?: string },
-): Promise<boolean> {
-  const [taken] = await tx
-    .select({ id: contacts.id })
+): Promise<EmailHolder | undefined> {
+  const [holder] = await tx
+    .select({ archived: sql<boolean>`${contacts.archivedAt} is not null`, name: contacts.fullName })
     .from(contacts)
     .where(
       and(
@@ -355,8 +374,33 @@ export async function emailTaken(
         contactId ? ne(contacts.id, contactId) : undefined,
       ),
     )
+    // An active holder first: the archived wording is only for when no active one has it.
+    .orderBy(sql`${contacts.archivedAt} is not null`)
     .limit(1);
-  return taken !== undefined;
+  return holder;
+}
+
+/** For the unique-index catch: that transaction is gone, so this opens its own. */
+export async function duplicateEmailAfterRollback(
+  claims: SessionClaims,
+  address: string | null | undefined,
+  { contactId, suffix }: { contactId?: string; suffix?: string } = {},
+): Promise<EmailConflict> {
+  if (!address) return duplicateEmailConflict(undefined, { suffix });
+  try {
+    const holder = await withRls(claims, async (tx) => {
+      const [book] = await tx
+        .select({ id: books.id })
+        .from(books)
+        .where(bookAccessibleBy(claims.sub))
+        .limit(1);
+      return book ? emailHolder(tx, { bookId: book.id, address, contactId }) : undefined;
+    });
+    return duplicateEmailConflict(holder, { suffix });
+  } catch (err) {
+    logDbError("[ct] [duplicateEmailAfterRollback] lookup failed", err);
+    return duplicateEmailConflict(undefined, { suffix });
+  }
 }
 
 const PERSONAL_FIELDS = ["personal_email", "partner_personal_email"] as const;
@@ -364,13 +408,12 @@ const PERSONAL_FIELDS = ["personal_email", "partner_personal_email"] as const;
 export async function personalEmailConflict(
   tx: RlsTx,
   { bookId, contactId, after }: { bookId: string; contactId?: string; after: Partial<Snapshot> },
-): Promise<string | null> {
+): Promise<EmailConflict | null> {
   for (const field of PERSONAL_FIELDS) {
     const address = after[field];
     if (typeof address !== "string" || address === "") continue;
-    if (await emailTaken(tx, { bookId, address, contactId })) {
-      return `${DUPLICATE_EMAIL} (${field.replaceAll("_", " ")}).`;
-    }
+    const holder = await emailHolder(tx, { bookId, address, contactId });
+    if (holder) return duplicateEmailConflict(holder, { suffix: ` (${field.replaceAll("_", " ")}).` });
   }
   return null;
 }
@@ -391,7 +434,7 @@ export async function patchContactAs(
 ): Promise<WriteResult<PatchOutcome>> {
   type Outcome =
     | { kind: "missing" }
-    | { kind: "invalid"; error: string }
+    | { kind: "invalid"; error: string; archivedHref?: string }
     | ({ kind: "saved" } & PatchOutcome);
   let outcome: Outcome;
   try {
@@ -424,8 +467,12 @@ export async function patchContactAs(
       if (holding) {
         for (const [field, [, proposed]] of Object.entries(held)) {
           if (proposed === null) continue;
-          if (await emailTaken(tx, { bookId: book.id, address: proposed, contactId: id })) {
-            return { kind: "invalid", error: `${DUPLICATE_EMAIL} (${field.replaceAll("_", " ")}).` };
+          const holder = await emailHolder(tx, { bookId: book.id, address: proposed, contactId: id });
+          if (holder) {
+            return {
+              kind: "invalid",
+              ...duplicateEmailConflict(holder, { suffix: ` (${field.replaceAll("_", " ")}).` }),
+            };
           }
         }
         const values = Object.fromEntries(
@@ -441,7 +488,7 @@ export async function patchContactAs(
           contactId: id,
           after: plan.diff.after,
         });
-        if (conflict) return { kind: "invalid", error: conflict };
+        if (conflict) return { kind: "invalid", ...conflict };
       }
 
       let eventId: string | undefined;
@@ -507,13 +554,16 @@ export async function patchContactAs(
     });
   } catch (err) {
     if (isUniqueViolation(err, "contacts_book_email_unique")) {
-      return { ok: false, error: DUPLICATE_EMAIL };
+      const conflict = await duplicateEmailAfterRollback(claims, request.values?.email, { contactId: id });
+      return { ok: false, ...conflict };
     }
     logDbError("[ct] [patchContactAs] update failed", err);
     return { ok: false, error: GENERIC_ERROR };
   }
   if (outcome.kind === "missing") return { ok: false, error: "Contact not found." };
-  if (outcome.kind === "invalid") return { ok: false, error: outcome.error };
+  if (outcome.kind === "invalid") {
+    return { ok: false, error: outcome.error, archivedHref: outcome.archivedHref };
+  }
   const { diff, emailRequest, emailWithdrawn } = outcome;
   const eventId =
     actor.source === "agent"
@@ -540,7 +590,7 @@ export async function createContactAs(
   const row = { ...householdToRow(input.household), ...contactDetailsToRow(input.details) };
   const diff = { after: definedFields(rowToSnapshot(row)) };
   let inserted: { id: string; eventId?: string } | undefined;
-  let conflict: string | undefined;
+  let conflict: EmailConflict | undefined;
   let replayed: { diff: ContactDiff | undefined } | undefined;
   try {
     inserted = await withRls(claims, async (tx) => {
@@ -560,7 +610,7 @@ export async function createContactAs(
           .for("update");
         if (existing) {
           if (existing.lastSaveToken !== id) {
-            conflict = CHANGED_SINCE_ADDED;
+            conflict = { error: CHANGED_SINCE_ADDED };
             return undefined;
           }
           const replayDiff = changedFields(rowToSnapshot(existing), rowToSnapshot({ ...existing, ...row }));
@@ -591,13 +641,14 @@ export async function createContactAs(
     });
   } catch (err) {
     if (isUniqueViolation(err, "contacts_book_email_unique")) {
-      return { ok: false, error: DUPLICATE_EMAIL };
+      const conflict = await duplicateEmailAfterRollback(claims, input.details.email, { contactId: id });
+      return { ok: false, ...conflict };
     }
     if (isUniqueViolation(err, "contacts_pkey")) return { ok: false, error: GENERIC_ERROR };
     logDbError("[ct] [createContactAs] insert failed", err);
     return { ok: false, error: GENERIC_ERROR };
   }
-  if (conflict) return { ok: false, error: conflict };
+  if (conflict) return { ok: false, ...conflict };
   if (!inserted) return { ok: false, error: "Set up your address book first." };
   if (replayed) {
     const eventId = replayed.diff

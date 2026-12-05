@@ -7,7 +7,7 @@ export function contactsLabel(count: number): string {
   return `${count} ${count === 1 ? "contact" : "contacts"}`;
 }
 
-export function archiveFailedText({
+function archiveFailureReason({
   verb,
   label,
   reason = CHECK_CONNECTION,
@@ -17,6 +17,18 @@ export function archiveFailedText({
   reason?: string;
 }): string {
   return `Couldn't ${verb} ${label}. ${reason}`;
+}
+
+/** `done` is how many went through before a later batch failed. */
+export function archiveFailedText({
+  done = 0,
+  ...failure
+}: Parameters<typeof archiveFailureReason>[0] & { done?: number }): string {
+  const text = archiveFailureReason(failure);
+  if (done === 0) return text;
+  return `${text} ${contactsLabel(done)} ${done === 1 ? "was" : "were"} ${
+    failure.verb === "archive" ? "archived" : "restored"
+  } before that.`;
 }
 
 export function archiveDoneText({ verb, label }: { verb: ArchiveVerb; label: string }): string {

@@ -5,7 +5,7 @@ import {
   personalEmailConflict,
   planPatch,
   updatedAtText,
-  DUPLICATE_EMAIL,
+  duplicateEmailAfterRollback,
   GENERIC_ERROR,
   type EmailChange,
 } from "@/app/dashboard/contacts/write";
@@ -205,6 +205,7 @@ export async function approveRequest(
   claims: SessionClaims,
   previewId: string,
 ): Promise<Result<{ kind: "delete" | "email"; count: number }>> {
+  let proposed: { email?: string | null; contactId: string } | undefined;
   try {
     const value = await withRls(claims, async (tx) => {
       const [request] = await tx
@@ -236,6 +237,7 @@ export async function approveRequest(
         await tx.delete(contacts).where(inArray(contacts.id, items.map((item) => item.id)));
       } else {
         const [item] = request.items as EmailItem[];
+        proposed = { email: item.changes.email?.[1], contactId: item.id };
         const [existing] = await tx
           .select()
           .from(contacts)
@@ -262,7 +264,7 @@ export async function approveRequest(
             contactId: item.id,
             after: plan.diff.after,
           });
-          if (conflict) throw new Refusal(conflict);
+          if (conflict) throw new Refusal(conflict.error);
           await tx.update(contacts).set(plan.row).where(eq(contacts.id, item.id));
           await insertAgentEvent(tx, {
             contactId: item.id,
@@ -282,7 +284,10 @@ export async function approveRequest(
   } catch (err) {
     if (err instanceof Refusal) return { ok: false, error: err.message };
     if (isUniqueViolation(err, "contacts_book_email_unique")) {
-      return { ok: false, error: `Nothing was changed: ${DUPLICATE_EMAIL.toLowerCase()}.` };
+      const { error } = await duplicateEmailAfterRollback(claims, proposed?.email, {
+        contactId: proposed?.contactId,
+      });
+      return { ok: false, error: `Nothing was changed: ${error.toLowerCase()}.` };
     }
     logDbError("[ag] [approveRequest] failed", err);
     return { ok: false, error: GENERIC_ERROR };

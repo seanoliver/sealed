@@ -399,6 +399,13 @@ describe("agent write tools", () => {
       });
     });
 
+    it("tells the agent when the duplicate email belongs to an archived contact", async () => {
+      await dbAdmin.execute(sql`update public.contacts set archived_at = now() where id = ${CARA}`);
+      await expect(create({ first_name: "A", email: "cara@wt.test" })).rejects.toThrow(
+        "An archived contact already has this email",
+      );
+    });
+
     it("refuses a duplicate email and a missing first name", async () => {
       await expect(create({ first_name: "A", email: "ana@wt.test" })).rejects.toThrow(
         "You already have a contact with this email",

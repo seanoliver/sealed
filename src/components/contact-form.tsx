@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { isWorkEmail, type EmailKind } from "@/lib/email-kind";
 import { type ContactFormValues } from "@/lib/validation/contact";
@@ -161,13 +162,25 @@ export function PersonEmailFields({
   );
 }
 
-export function FormError({ message }: { message: string }) {
+export function ArchivedContactLink({ href }: { href: string }) {
+  return (
+    <>
+      {" "}
+      <Link href={href} className="underline underline-offset-2">
+        See the archived contact
+      </Link>
+    </>
+  );
+}
+
+export function FormError({ message, archivedHref }: { message: string; archivedHref?: string }) {
   return (
     <div
       role="alert"
       className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
     >
       {message}
+      {archivedHref ? <ArchivedContactLink href={archivedHref} /> : null}
     </div>
   );
 }

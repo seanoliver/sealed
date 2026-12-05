@@ -2,32 +2,36 @@
 
 import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
 import { type ArchiveContactsResult } from "@/app/dashboard/contacts/actions";
-import { archiveFailedText, PAGE_OUT_OF_DATE, type ArchiveVerb } from "@/lib/archive-copy";
+import { runInBatches } from "@/lib/archive-batches";
+import {
+  archiveFailedText,
+  contactsLabel,
+  PAGE_OUT_OF_DATE,
+  type ArchiveVerb,
+} from "@/lib/archive-copy";
 
-export type ArchiveRun = { ok: true; changed: number } | { ok: false; message: string };
+/** On failure, `remaining` and `label` describe what a retry still has to do. */
+export type ArchiveRun =
+  | { ok: true; changed: number }
+  | { ok: false; message: string; remaining: string[]; label: string };
 
 export async function runArchive(
   action: (ids: string[]) => Promise<ArchiveContactsResult>,
   ids: string[],
   { verb, label }: { verb: ArchiveVerb; label: string },
 ): Promise<ArchiveRun> {
-  try {
-    const result = await action(ids);
-    if (result.error) {
-      return { ok: false, message: archiveFailedText({ verb, label, reason: result.error }) };
-    }
-    return { ok: true, changed: result.changed ?? 0 };
-  } catch (error) {
-    unstable_rethrow(error);
-    return {
-      ok: false,
-      message: archiveFailedText({
-        verb,
-        label,
-        reason: unstable_isUnrecognizedActionError(error) ? PAGE_OUT_OF_DATE : undefined,
-      }),
-    };
-  }
+  const run = await runInBatches(action, ids);
+  if (run.ok) return run;
+  if ("thrown" in run) unstable_rethrow(run.thrown);
+  const left = run.remaining.length === ids.length ? label : contactsLabel(run.remaining.length);
+  const reason =
+    run.error ?? (unstable_isUnrecognizedActionError(run.thrown) ? PAGE_OUT_OF_DATE : undefined);
+  return {
+    ok: false,
+    message: archiveFailedText({ verb, label: left, reason, done: run.changed }),
+    remaining: run.remaining,
+    label: left,
+  };
 }
 
 export function ArchiveFailedAlert({
