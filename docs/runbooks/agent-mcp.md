@@ -56,6 +56,7 @@ Give an agent such as Claude Code access to an address book through the remote M
 
 ## How writes work
 
+- The read tools that list contacts (`search_contacts`, `book_summary`, `address_gaps`, `find_duplicates`, `export_contacts`) skip archived contacts; `get_contact` by id still returns one. Tracked in #186.
 - `update_contact` and `create_contact` save at once, with the dashboard's validation (they call the same `patchContactAs` and `createContactAs`), and return an `event_id`. Agents can read the review queue but not resolve it.
 - Each agent write records a `contact_events` row (`source = 'agent'`, the token id, the contact's `updated_at` after the write) in the same transaction as the write: an RLS insert policy lets the owner's session add only agent rows for their own live token. If the history can't be written, nothing is saved.
 - Two kinds of change wait for the owner under **Waiting for you** on the Agents page, for 7 days:

@@ -24,6 +24,7 @@ Memory documents are evidence. Verify consequential or old claims against author
 | Reusable understanding of system behavior  | `docs/investigations/` | Update when the same topic is re-verified                  |
 | Repeatable operational procedure           | `docs/runbooks/`       | Updated in place and periodically re-verified              |
 | Proposed implementation                    | `docs/plans/`          | Temporary intent; mark completed, superseded, or abandoned |
+| Approved design mock for a UI change        | `docs/prototypes/`     | Kept as the spec the build was compared against            |
 | Work status, ownership, and next actions   | GitHub issue or PR     | Keep out of durable docs                                   |
 | Conversation continuity                    | Pi session             | Use `pi -c`, `/resume`, `/tree`, and `/compact`            |
 
