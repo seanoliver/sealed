@@ -67,3 +67,7 @@ _Avoid_: Home country, owner country
 **Envelope**:
 An address as it prints: the household line and address lines in the order the recipient's country uses, with the country name in capitals last unless it is the sender country.
 _Avoid_: Address label, mailing block
+
+**Archived contact**:
+A contact the owner took off this year's list. It leaves the active list, the summary counts, duplicate detection, the CSV export, and address requests, but keeps its data and can be restored from Archived. Applying a reply from an archived contact restores it.
+_Avoid_: Deleted contact, hidden contact
