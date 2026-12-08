@@ -1,7 +1,7 @@
 # Connect an agent to the MCP server
 
 - **Status:** Current
-- **Last verified:** branch `feat/agent-mcp-write` on 2026-10-19 in local development
+- **Last verified:** archived-contact reads against commit `4c2021e` on 2026-12-07; the rest on branch `feat/agent-mcp-write` on 2026-10-19 in local development
 - **Owner:** Sean
 - **Related:** Issue #109 (MCP server and API for agents to manage the address book)
 
@@ -54,9 +54,12 @@ Give an agent such as Claude Code access to an address book through the remote M
     -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
   ```
 
-## How writes work
+## How reads work
 
 - The read tools that list contacts (`search_contacts`, `book_summary`, `address_gaps`, `find_duplicates`, `export_contacts`) skip archived contacts; `get_contact` by id still returns one. Tracked in #186.
+
+## How writes work
+
 - `update_contact` and `create_contact` save at once, with the dashboard's validation (they call the same `patchContactAs` and `createContactAs`), and return an `event_id`. Agents can read the review queue but not resolve it.
 - Each agent write records a `contact_events` row (`source = 'agent'`, the token id, the contact's `updated_at` after the write) in the same transaction as the write: an RLS insert policy lets the owner's session add only agent rows for their own live token. If the history can't be written, nothing is saved.
 - Two kinds of change wait for the owner under **Waiting for you** on the Agents page, for 7 days:

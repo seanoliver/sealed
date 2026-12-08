@@ -15,8 +15,9 @@ Each year some households come off the holiday-card list. Delete was the only wa
 - Archive works in bulk from the selection bar (with a confirm step) and singly from the row menu (with Undo) or the contact page (where the button becomes Restore contact). The Archived view restores one or many.
 - Applying a reply from an archived contact (Review approve, or a token reply that applies directly) restores it.
 - Address links already sent stay live after archiving.
-- Archiving and restoring do not change `updated_at` or the editor save token, so they never read as an edit.
+- Archiving and restoring do not change `updated_at` or the editor save token, so they do not read as an edit.
 - An archived contact still holds its email. Create and import say so instead of a plain duplicate error.
+- Delete stays, on the contact page and through agent delete requests. Archive is how people come off the list.
 
 ## Alternatives considered
 
@@ -43,3 +44,10 @@ Stops a cut person restoring themselves by confirming an old link, at the cost o
 
 - An archived contact blocks its email for new contacts until restored.
 - Some agent read tools skip archived contacts (#186).
+
+## Verification
+
+- `supabase/tests/database/15_archive_contacts.sql` checks that a new contact starts active, the owner can archive it, and someone outside the book cannot.
+- `supabase/tests/database/16_archive_restore_on_reply.sql` checks that archiving and restoring leave `updated_at` and the save token alone, and that an applied token reply restores the contact.
+- `src/app/dashboard/review/actions.test.ts` covers restore on Review approve.
+- `e2e/archive.spec.ts` covers archive from the row menu (with Undo), in bulk, and from the contact page, and restore from the Archived view.

@@ -69,5 +69,5 @@ An address as it prints: the household line and address lines in the order the r
 _Avoid_: Address label, mailing block
 
 **Archived contact**:
-A contact the owner took off this year's list. It leaves the active list, the summary counts, duplicate detection, the CSV export, and address requests, but keeps its data and can be restored from Archived. Applying a reply from an archived contact restores it.
+A contact the owner or a book member took off this year's list. It leaves the active list, the summary counts, duplicate detection, the CSV export, and address requests, but keeps its data and can be restored from Archived. Applying a reply from an archived contact restores it.
 _Avoid_: Deleted contact, hidden contact
