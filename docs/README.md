@@ -24,7 +24,7 @@ Memory documents are evidence. Verify consequential or old claims against author
 | Reusable understanding of system behavior  | `docs/investigations/` | Update when the same topic is re-verified                  |
 | Repeatable operational procedure           | `docs/runbooks/`       | Updated in place and periodically re-verified              |
 | Proposed implementation                    | `docs/plans/`          | Temporary intent; mark completed, superseded, or abandoned |
-| Approved design mock for a UI change        | `docs/prototypes/`     | Kept as the spec the build was compared against            |
+| Approved design mock for a UI change       | `docs/prototypes/`     | Kept as the spec the build was compared against            |
 | Work status, ownership, and next actions   | GitHub issue or PR     | Keep out of durable docs                                   |
 | Conversation continuity                    | Pi session             | Use `pi -c`, `/resume`, `/tree`, and `/compact`            |
 
@@ -62,6 +62,7 @@ Capture only knowledge likely to save future investigation or prevent a repeated
 - Use the destination directory's `TEMPLATE.md` and `README.md`.
 - Bugs, investigations, and plans use `YYYY-MM-DD-short-title.md`.
 - ADRs use `NNNN-short-title.md`.
+- Prototypes use `YYYY-MM-DD-short-title.html`.
 - Runbooks use a stable `short-task.md` filename and are updated in place.
 - Prefer paths and symbol names over brittle line numbers.
 - Include a commit SHA in `Last verified` when claims were checked against repository state.
